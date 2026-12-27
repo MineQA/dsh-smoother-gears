@@ -1,0 +1,30 @@
+{
+  "name": "dsh-smoother-gears",
+  "version": "1.8.2-local.1",
+  "type": "module",
+  "description": "Local smoother-dsh variant with three adaptive context-window gears paired with output limits and persistent gear memory, a numeric composer badge, fine-tuning and model favorites, plus Agent Teams memory, composer resizing and unsent-image editing.",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "engines": { "dsh": ">=0.3.0-0 <0.4.0" },
+  "exports": {
+    ".": "./dist/host.js",
+    "./client": "./dist/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["dist", "cordis.patch.yml", "locale/*.json", "icon.svg", "docs/assets", "LICENSE", "NOTICE", "CHANGELOG.md"],
+  "scripts": { "build": "node bundle.mjs", "test": "node --test --test-isolation=none" },
+  "devDependencies": { "esbuild": "0.25.12", "lucide-react": "0.577.0", "zod": "4.6.7" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-model-selection",
+        "@deepseek-ai/dsh-client-ui-agent-team"
+      ]
+    }
+  }
+}

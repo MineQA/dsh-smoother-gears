@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dsh-smoother-gears",
+    "description": "Choose the context window with three presets that scale to the model maximum, then open the adjacent arrow to fine-tune context, output limit, and compaction ratio with sliders. Also includes model favorites, remembered Agent Teams defaults, composer resizing, and annotation or cropping for unsent images."
+  }
+}
