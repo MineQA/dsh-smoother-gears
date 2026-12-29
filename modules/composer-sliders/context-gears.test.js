@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveContextGears, idealContextGears, maxFeasibleOutput, pairedGearOutput } from './context-gears.js';
+import {
+  deriveContextGears, idealContextGears, maxFeasibleOutput, pairedGearOutput, shouldCommitGear,
+} from './context-gears.js';
 import { fitsBudget } from './compaction-threshold.js';
 
 const editable = (overrides = {}) => ({
@@ -84,8 +86,8 @@ test('the feasible output boundary follows the real budget policies', () => {
   assert.equal(maxFeasibleOutput(250_000, { active: policy, next: policy, explicit: 172_000 }), null);
 });
 
-test('the largest gear restores the preferred cap and a lower gear uses the largest usable preset', () => {
-  const choose = (key, ceiling, current, maxFeasible) => pairedGearOutput({ key, ceiling, current, maxFeasible });
+test('legacy mode keeps the largest usable preset under the original cap', () => {
+  const choose = (key, ceiling, current, maxFeasible) => pairedGearOutput({ key, ceiling, current, maxFeasible, mode: 'legacy' });
   assert.deepEqual(choose('max', 384_000, 128_000, 921_000), { status: 'ready', value: 384_000, action: 'raise' });
   assert.equal(choose('max', 384_000, 384_000, 921_000).action, 'keep');
   // 1M with preferred cap 384K: balanced 500K → 256K, light 250K → 128K.
@@ -98,8 +100,8 @@ test('the largest gear restores the preferred cap and a lower gear uses the larg
   assert.equal(choose('light', 384_000, 384_000, 71_000).value, 64_000);
 });
 
-test('a lower preferred cap is respected and never raised by a lower gear', () => {
-  const choose = (key, ceiling, current, maxFeasible) => pairedGearOutput({ key, ceiling, current, maxFeasible });
+test('legacy mode respects a lower preferred cap and never raises it', () => {
+  const choose = (key, ceiling, current, maxFeasible) => pairedGearOutput({ key, ceiling, current, maxFeasible, mode: 'legacy' });
   assert.equal(choose('max', 128_000, 128_000, 921_000).value, 128_000);
   assert.equal(choose('balanced', 128_000, 128_000, 421_000).value, 128_000);
   assert.equal(choose('light', 128_000, 128_000, 171_000).value, 128_000);
@@ -110,8 +112,8 @@ test('a lower preferred cap is respected and never raised by a lower gear', () =
   assert.equal(choose('light', 71_000, 71_000, 71_000).value, 64_000);
 });
 
-test('sub-32K ceilings keep or recover the exact cap, and impossible pairings are unavailable', () => {
-  const choose = (key, ceiling, current, maxFeasible) => pairedGearOutput({ key, ceiling, current, maxFeasible });
+test('legacy sub-32K ceilings keep or recover the exact cap, and impossible pairings are unavailable', () => {
+  const choose = (key, ceiling, current, maxFeasible) => pairedGearOutput({ key, ceiling, current, maxFeasible, mode: 'legacy' });
   assert.deepEqual(choose('balanced', 24_000, 24_000, 421_000), { status: 'ready', value: 24_000, action: 'keep' });
   assert.deepEqual(choose('balanced', 24_000, 16_000, 20_000), { status: 'ready', value: 20_000, action: 'raise' });
   assert.deepEqual(choose('light', 40_000, 40_000, 20_000), { status: 'ready', value: 20_000, action: 'lower' });
@@ -120,4 +122,57 @@ test('sub-32K ceilings keep or recover the exact cap, and impossible pairings ar
     { key: 'balanced', ceiling: 0, current: 384_000, maxFeasible: 421_000 },
     { key: 'max', ceiling: 384_500, current: 128_000, maxFeasible: 921_000 },
   ]) assert.equal(choose(invalid.key, invalid.ceiling, invalid.current, invalid.maxFeasible).status, 'unavailable');
+});
+
+test('proportional mode scales a 384K cap to 384K, 128K and 64K by window share', () => {
+  const choose = (key, ceiling, current, maxFeasible = 921_000) => pairedGearOutput({ key, ceiling, current, maxFeasible });
+  assert.deepEqual(choose('balanced', 384_000, 384_000, 421_000), { status: 'ready', value: 128_000, action: 'lower' });
+  assert.deepEqual(choose('light', 384_000, 384_000, 171_000), { status: 'ready', value: 64_000, action: 'lower' });
+  assert.deepEqual(choose('max', 384_000, 128_000, 421_000), { status: 'ready', value: 384_000, action: 'raise' });
+  assert.equal(choose('max', 384_000, 384_000).action, 'keep');
+  for (const [cap, balanced, light] of [
+    [384_000, 128_000, 64_000], [256_000, 128_000, 64_000], [300_000, 128_000, 64_000],
+    [512_000, 256_000, 128_000], [128_000, 64_000, 32_000], [64_000, 32_000, 32_000],
+    [40_000, 32_000, 32_000], [32_000, 32_000, 32_000],
+  ]) {
+    assert.equal(choose('max', cap, cap).value, cap, `max restores ${cap}`);
+    assert.equal(choose('balanced', cap, cap).value, balanced, `balanced preset from ${cap}`);
+    assert.equal(choose('light', cap, cap).value, light, `light preset from ${cap}`);
+  }
+});
+
+test('proportional mode keeps lowering presets when the budget is tighter, and protects tiny caps', () => {
+  const choose = (key, ceiling, current, maxFeasible) => pairedGearOutput({ key, ceiling, current, maxFeasible });
+  assert.equal(choose('balanced', 384_000, 384_000, 191_000).value, 128_000);
+  assert.equal(choose('balanced', 384_000, 384_000, 96_000).value, 64_000);
+  assert.equal(choose('balanced', 384_000, 384_000, 63_000).value, 32_000);
+  assert.equal(choose('balanced', 384_000, 384_000, 31_000).status, 'unavailable');
+  assert.equal(choose('light', 384_000, 384_000, 71_000).value, 64_000);
+  assert.equal(choose('balanced', 64_000, 64_000, 20_000).status, 'unavailable');
+  assert.equal(choose('light', 64_000, 64_000, 20_000).status, 'unavailable');
+  for (const tiny of [31_000, 24_000, 20_000, 20_480]) {
+    for (const key of ['balanced', 'light']) assert.deepEqual(choose(key, tiny, tiny, 921_000), { status: 'ready', value: tiny, action: 'keep' });
+  }
+  assert.equal(choose('balanced', 384_000, 128_000, 421_000).action, 'keep', 'already at target is a keep');
+  assert.equal(choose('balanced', 384_000, 32_000, 421_000).action, 'raise');
+  assert.equal(choose('light', 384_000, 32_000, 171_000).action, 'raise');
+  assert.equal(pairedGearOutput({ key: 'balanced', ceiling: 384_000, current: 384_000, maxFeasible: 421_000, mode: 'unknown' }).status, 'unavailable');
+});
+
+test('an automatic unaligned output restore is allowed only through the native path', () => {
+  const base = { key: 'max', ceiling: 384_500, current: 128_000, maxFeasible: 921_000 };
+  assert.equal(pairedGearOutput(base).status, 'unavailable');
+  assert.equal(pairedGearOutput({ ...base, mode: 'legacy' }).status, 'unavailable');
+  assert.deepEqual(pairedGearOutput({ ...base, nativeRestore: true }), { status: 'ready', value: 384_500, action: 'raise' });
+  assert.equal(pairedGearOutput({ ...base, ceiling: 128_000, current: 128_000 }).action, 'keep');
+});
+
+test('a selected gear stays actionable while the active rule changes its paired output', () => {
+  const selected = shouldCommitGear('balanced', { key: 'balanced', action: 'lower' });
+  assert.equal(selected, true);
+  assert.equal(shouldCommitGear('balanced', { key: 'balanced', action: 'raise' }), true);
+  assert.equal(shouldCommitGear('balanced', { key: 'balanced', action: 'keep' }), false);
+  assert.equal(shouldCommitGear('balanced', { key: 'light', action: 'keep' }), true);
+  assert.equal(shouldCommitGear(null, { key: 'balanced', action: 'keep' }), true);
+  assert.equal(shouldCommitGear(null, undefined), false);
 });

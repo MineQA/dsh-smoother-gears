@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { createContextWindow, ContextWindowError } from './context-window.js';
 import { readCompaction, setCompaction } from './compaction-policy.js';
 import { fitsBudget } from './compaction-threshold.js';
-import { idealContextGears, planGearChoice } from './context-gears.js';
+import { DEFAULT_OUTPUT_PAIRING, OUTPUT_PAIRING_MODES, idealContextGears, planGearChoice } from './context-gears.js';
 import { preferenceKey, registerNewSessionDefaults } from './preferences.js';
 import { formatTokenCount } from './token-format.js';
 
@@ -17,6 +17,7 @@ const automaticOutputSchema = z.object({
   applied: z.number().int().positive(),
   baselineGenerated: z.boolean(),
 });
+const outputPairingSchema = z.enum(OUTPUT_PAIRING_MODES);
 const requestSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('read'), ...common }),
   z.object({ action: z.literal('gear'), ...common, window: z.number().int().positive() }),
@@ -27,6 +28,7 @@ const requestSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('rememberTeam'), sessionId: identifier, enabled: z.boolean() }),
   z.object({ action: z.literal('favorites') }),
   z.object({ action: z.literal('rememberFavorites'), favorites: z.array(favoriteEntry) }),
+  z.object({ action: z.literal('gearMode'), mode: outputPairingSchema }),
 ]);
 
 export async function apply(ctx) {
@@ -52,12 +54,22 @@ export async function apply(ctx) {
     tables: { output: { valueSchema: automaticOutputSchema } },
   });
   ctx.effect(() => () => gearMemoryDomain.close());
+  const pairingDomain = await ctx.storageDomain.open({
+    name: 'dsh_smoother_gears_output_pairing', version: 1,
+    tables: { preference: { valueSchema: outputPairingSchema } },
+  });
+  ctx.effect(() => () => pairingDomain.close());
   const effort = domain.table('effort');
   const team = domain.table('team');
   const baseline = domain.table('baseline');
   const favorites = favoritesDomain.table('favorites');
   const automaticOutputs = gearMemoryDomain.table('output');
+  const outputPairing = pairingDomain.table('preference');
   const outputKey = (provider, model) => JSON.stringify([provider, model, 'output']);
+  const readOutputPairing = () => {
+    const saved = outputPairing.get('default');
+    return OUTPUT_PAIRING_MODES.includes(saved) ? saved : DEFAULT_OUTPUT_PAIRING;
+  };
   const limitControl = (field, keyFor, siblingKey) => createContextWindow(ctx,
     (provider, model) => baseline.get(keyFor(provider, model)),
     (provider, model, value) => value === null
@@ -104,15 +116,16 @@ export async function apply(ctx) {
     }
     const remembered = automaticOutput(provider, model, output.current);
     const ceiling = remembered?.ceiling ?? output.current;
+    const mode = readOutputPairing();
     const gears = context.canEdit ? idealContextGears(context.max).map(gear => {
       const plan = planGearChoice({
         key: gear.key, window: gear.value, currentWindow: context.current, currentOutput: output.current,
         outputEditable: output.canEdit === true, compaction: { active: compaction.active, next: compaction.next },
-        explicit, ceiling,
+        explicit, ceiling, mode, nativeRestore: remembered?.baselineGenerated === true,
       });
       return { ...gear, reachable: plan.reachable, action: plan.action };
     }) : [];
-    return { context, gears: gears.length ? gears : undefined,
+    return { context, gears: gears.length ? gears : undefined, outputPairing: mode,
       output: { ...output, effective: explicit ?? configuredOutput, hasSessionOverride: explicit !== undefined },
       compaction: { ...compaction, choices: compaction.choices.filter(ratio => validRatio({ ...compaction.next, ratio })) } };
   };
@@ -134,10 +147,11 @@ export async function apply(ctx) {
     const savedMemory = savedValue === undefined ? undefined : structuredClone(savedValue);
     const remembered = automaticOutput(provider, model, native);
     const ceiling = remembered?.ceiling ?? native;
+    const mode = readOutputPairing();
     const plan = planGearChoice({
       key: gear.key, window: gear.value, currentWindow: context.current, currentOutput: native,
       outputEditable: output.canEdit === true, compaction: { active: compaction.active, next: compaction.next },
-      explicit, ceiling,
+      explicit, ceiling, mode, nativeRestore: remembered?.baselineGenerated === true,
     });
     if (!plan.reachable) {
       throw new ContextWindowError(plan.reason === 'output-readonly'
@@ -266,12 +280,18 @@ export async function apply(ctx) {
           else await favorites.put('default', input.favorites);
           return json({});
         }
+        if (input.action === 'gearMode') {
+          return await saveModel(async () => {
+            await outputPairing.put('default', input.mode);
+            return json({ outputPairing: input.mode });
+          });
+        }
         const { provider, model } = input;
         const key = preferenceKey(provider, model);
         const agent = ctx.agents.get(input.sessionId);
         if (input.action === 'read') {
           return json({ ...await readLimits(agent, provider, model),
-            effort: effort.get(key) ?? null, teamDefault: team.get('default') ?? null });
+            effort: effort.get(key) ?? null, teamDefault: team.get('default') ?? null, outputPairing: readOutputPairing() });
         }
         if (input.action === 'gear') {
           return await saveModel(async () => {

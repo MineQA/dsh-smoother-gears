@@ -20183,6 +20183,8 @@ async function setCompaction(ctx, agent, provider, model, ratio, expectedRatio, 
 // modules/composer-sliders/context-gears.js
 var CONTEXT_GEAR_STEP = 1e3;
 var OUTPUT_PRESETS = Object.freeze([32e3, 64e3, 128e3, 256e3]);
+var OUTPUT_PAIRING_MODES = Object.freeze(["proportional", "legacy"]);
+var DEFAULT_OUTPUT_PAIRING = "proportional";
 var LABELS = Object.freeze({
   light: 0.25,
   balanced: 0.5,
@@ -20224,12 +20226,12 @@ function maxFeasibleOutput(window, { active, next, explicit } = {}) {
   }
   return best > 0 ? best * CONTEXT_GEAR_STEP : null;
 }
-function pairedGearOutput({ key, ceiling, current, maxFeasible }) {
+function pairedGearOutput({ key, ceiling, current, maxFeasible, mode = DEFAULT_OUTPUT_PAIRING, nativeRestore = false }) {
   if (!positive(ceiling) || !positive(current)) {
     return { status: "unavailable", value: null, action: null };
   }
   if (key === "max") {
-    if (ceiling % CONTEXT_GEAR_STEP !== 0 && ceiling !== current) {
+    if (ceiling % CONTEXT_GEAR_STEP !== 0 && ceiling !== current && nativeRestore !== true) {
       return { status: "unavailable", value: null, action: null };
     }
     return { status: "ready", value: ceiling, action: ceiling < current ? "lower" : ceiling > current ? "raise" : "keep" };
@@ -20237,21 +20239,58 @@ function pairedGearOutput({ key, ceiling, current, maxFeasible }) {
   if (!positive(maxFeasible) || maxFeasible % CONTEXT_GEAR_STEP !== 0) {
     return { status: "unavailable", value: null, action: null };
   }
-  const fit = Math.min(ceiling, maxFeasible);
   let value = null;
-  for (let index = OUTPUT_PRESETS.length - 1; index >= 0; index -= 1) {
-    if (OUTPUT_PRESETS[index] <= fit) {
-      value = OUTPUT_PRESETS[index];
-      break;
+  if (mode === "legacy") {
+    const fit = Math.min(ceiling, maxFeasible);
+    for (let index = OUTPUT_PRESETS.length - 1; index >= 0; index -= 1) {
+      if (OUTPUT_PRESETS[index] <= fit) {
+        value = OUTPUT_PRESETS[index];
+        break;
+      }
     }
+    if (value === null) value = ceiling <= maxFeasible ? ceiling : maxFeasible;
+  } else if (mode === "proportional") {
+    const ratio = LABELS[key];
+    if (!positive(ratio * 4)) return { status: "unavailable", value: null, action: null };
+    const smallest = OUTPUT_PRESETS[0];
+    if (ceiling < smallest) {
+      value = ceiling;
+    } else {
+      const target = Math.floor(ceiling * ratio);
+      if (target < smallest) {
+        value = smallest;
+        if (value > maxFeasible) return { status: "unavailable", value: null, action: null };
+      } else {
+        const fit = Math.min(target, maxFeasible);
+        for (let index = OUTPUT_PRESETS.length - 1; index >= 0; index -= 1) {
+          if (OUTPUT_PRESETS[index] <= fit) {
+            value = OUTPUT_PRESETS[index];
+            break;
+          }
+        }
+        if (value === null) return { status: "unavailable", value: null, action: null };
+      }
+    }
+  } else {
+    return { status: "unavailable", value: null, action: null };
   }
-  if (value === null) value = ceiling <= maxFeasible ? ceiling : maxFeasible;
   if (!positive(value) || value !== current && value % CONTEXT_GEAR_STEP !== 0) {
     return { status: "unavailable", value: null, action: null };
   }
   return { status: "ready", value, action: value < current ? "lower" : value > current ? "raise" : "keep" };
 }
-function planGearChoice({ key, window, currentWindow, currentOutput, outputEditable, compaction, explicit, ceiling }) {
+function planGearChoice({
+  key,
+  window,
+  currentWindow,
+  currentOutput,
+  outputEditable,
+  compaction,
+  explicit,
+  ceiling,
+  mode = DEFAULT_OUTPUT_PAIRING,
+  nativeRestore = false
+}) {
   const native = positive(currentOutput) ? currentOutput : null;
   const policy = compaction ?? {};
   const fits = (width, output2) => positive(width) && fitsBudget(width, explicit ?? output2, policy.active) && fitsBudget(width, output2, policy.next);
@@ -20259,7 +20298,7 @@ function planGearChoice({ key, window, currentWindow, currentOutput, outputEdita
     return { reachable: false, desiredOutput: null, action: null, reason: "budget-unavailable" };
   }
   const maxFeasible = key === "max" ? null : maxFeasibleOutput(window, { active: policy.active, next: policy.next, explicit });
-  const target = pairedGearOutput({ key, ceiling, current: native, maxFeasible });
+  const target = pairedGearOutput({ key, ceiling, current: native, maxFeasible, mode, nativeRestore });
   if (target.status !== "ready") return { reachable: false, desiredOutput: null, action: null, reason: "budget-unavailable" };
   const desiredOutput = target.value;
   if (desiredOutput !== native && !outputEditable) {
@@ -20333,6 +20372,7 @@ var automaticOutputSchema = external_exports.object({
   applied: external_exports.number().int().positive(),
   baselineGenerated: external_exports.boolean()
 });
+var outputPairingSchema = external_exports.enum(OUTPUT_PAIRING_MODES);
 var requestSchema = external_exports.discriminatedUnion("action", [
   external_exports.object({ action: external_exports.literal("read"), ...common }),
   external_exports.object({ action: external_exports.literal("gear"), ...common, window: external_exports.number().int().positive() }),
@@ -20342,7 +20382,8 @@ var requestSchema = external_exports.discriminatedUnion("action", [
   external_exports.object({ action: external_exports.literal("rememberEffort"), ...common, effort: identifier.nullable() }),
   external_exports.object({ action: external_exports.literal("rememberTeam"), sessionId: identifier, enabled: external_exports.boolean() }),
   external_exports.object({ action: external_exports.literal("favorites") }),
-  external_exports.object({ action: external_exports.literal("rememberFavorites"), favorites: external_exports.array(favoriteEntry) })
+  external_exports.object({ action: external_exports.literal("rememberFavorites"), favorites: external_exports.array(favoriteEntry) }),
+  external_exports.object({ action: external_exports.literal("gearMode"), mode: outputPairingSchema })
 ]);
 async function apply(ctx) {
   const domain2 = await ctx.storageDomain.open({
@@ -20371,12 +20412,23 @@ async function apply(ctx) {
     tables: { output: { valueSchema: automaticOutputSchema } }
   });
   ctx.effect(() => () => gearMemoryDomain.close());
+  const pairingDomain = await ctx.storageDomain.open({
+    name: "dsh_smoother_gears_output_pairing",
+    version: 1,
+    tables: { preference: { valueSchema: outputPairingSchema } }
+  });
+  ctx.effect(() => () => pairingDomain.close());
   const effort = domain2.table("effort");
   const team = domain2.table("team");
   const baseline = domain2.table("baseline");
   const favorites = favoritesDomain.table("favorites");
   const automaticOutputs = gearMemoryDomain.table("output");
+  const outputPairing = pairingDomain.table("preference");
   const outputKey = (provider, model) => JSON.stringify([provider, model, "output"]);
+  const readOutputPairing = () => {
+    const saved = outputPairing.get("default");
+    return OUTPUT_PAIRING_MODES.includes(saved) ? saved : DEFAULT_OUTPUT_PAIRING;
+  };
   const limitControl = (field, keyFor, siblingKey) => createContextWindow(
     ctx,
     (provider, model) => baseline.get(keyFor(provider, model)),
@@ -20423,6 +20475,7 @@ async function apply(ctx) {
     }
     const remembered = automaticOutput(provider, model, output2.current);
     const ceiling = remembered?.ceiling ?? output2.current;
+    const mode = readOutputPairing();
     const gears = context.canEdit ? idealContextGears(context.max).map((gear) => {
       const plan = planGearChoice({
         key: gear.key,
@@ -20432,13 +20485,16 @@ async function apply(ctx) {
         outputEditable: output2.canEdit === true,
         compaction: { active: compaction.active, next: compaction.next },
         explicit,
-        ceiling
+        ceiling,
+        mode,
+        nativeRestore: remembered?.baselineGenerated === true
       });
       return { ...gear, reachable: plan.reachable, action: plan.action };
     }) : [];
     return {
       context,
       gears: gears.length ? gears : void 0,
+      outputPairing: mode,
       output: { ...output2, effective: explicit ?? configuredOutput, hasSessionOverride: explicit !== void 0 },
       compaction: { ...compaction, choices: compaction.choices.filter((ratio) => validRatio({ ...compaction.next, ratio })) }
     };
@@ -20460,6 +20516,7 @@ async function apply(ctx) {
     const savedMemory = savedValue === void 0 ? void 0 : structuredClone(savedValue);
     const remembered = automaticOutput(provider, model, native);
     const ceiling = remembered?.ceiling ?? native;
+    const mode = readOutputPairing();
     const plan = planGearChoice({
       key: gear.key,
       window: gear.value,
@@ -20468,7 +20525,9 @@ async function apply(ctx) {
       outputEditable: output2.canEdit === true,
       compaction: { active: compaction.active, next: compaction.next },
       explicit,
-      ceiling
+      ceiling,
+      mode,
+      nativeRestore: remembered?.baselineGenerated === true
     });
     if (!plan.reachable) {
       throw new ContextWindowError(plan.reason === "output-readonly" ? "The maximum output for this model cannot be adjusted here." : "This context gear cannot be made valid with the available output budget.");
@@ -20589,6 +20648,12 @@ async function apply(ctx) {
           else await favorites.put("default", input2.favorites);
           return json2({});
         }
+        if (input2.action === "gearMode") {
+          return await saveModel(async () => {
+            await outputPairing.put("default", input2.mode);
+            return json2({ outputPairing: input2.mode });
+          });
+        }
         const { provider, model } = input2;
         const key = preferenceKey(provider, model);
         const agent = ctx.agents.get(input2.sessionId);
@@ -20596,7 +20661,8 @@ async function apply(ctx) {
           return json2({
             ...await readLimits(agent, provider, model),
             effort: effort.get(key) ?? null,
-            teamDefault: team.get("default") ?? null
+            teamDefault: team.get("default") ?? null,
+            outputPairing: readOutputPairing()
           });
         }
         if (input2.action === "gear") {

@@ -2,6 +2,8 @@ import { fitsBudget } from './compaction-threshold.js';
 
 export const CONTEXT_GEAR_STEP = 1000;
 export const OUTPUT_PRESETS = Object.freeze([32000, 64000, 128000, 256000]);
+export const OUTPUT_PAIRING_MODES = Object.freeze(['proportional', 'legacy']);
+export const DEFAULT_OUTPUT_PAIRING = 'proportional';
 
 const LABELS = Object.freeze({
   light: 0.25,
@@ -74,15 +76,19 @@ export function maxFeasibleOutput(window, { active, next, explicit } = {}) {
 
 /**
  * Pair a gear with its maximum-output reservation. `ceiling` is the user's
- * own output cap (restored at the largest gear). Smaller gears use the largest
- * common preset not exceeding both that cap and the window's feasible cap.
+ * own output cap (restored at the largest gear). The legacy rule caps the
+ * largest usable preset by min(ceiling, feasible). The proportional rule
+ * scales the cap by the gear's window share before selecting a common preset;
+ * caps already below the smallest preset are left alone. The largest gear
+ * restores the exact cap, including an unaligned original through the native
+ * restore path when `nativeRestore` is true.
  */
-export function pairedGearOutput({ key, ceiling, current, maxFeasible }) {
+export function pairedGearOutput({ key, ceiling, current, maxFeasible, mode = DEFAULT_OUTPUT_PAIRING, nativeRestore = false }) {
   if (!positive(ceiling) || !positive(current)) {
     return { status: 'unavailable', value: null, action: null };
   }
   if (key === 'max') {
-    if (ceiling % CONTEXT_GEAR_STEP !== 0 && ceiling !== current) {
+    if (ceiling % CONTEXT_GEAR_STEP !== 0 && ceiling !== current && nativeRestore !== true) {
       return { status: 'unavailable', value: null, action: null };
     }
     return { status: 'ready', value: ceiling, action: ceiling < current ? 'lower' : ceiling > current ? 'raise' : 'keep' };
@@ -90,12 +96,37 @@ export function pairedGearOutput({ key, ceiling, current, maxFeasible }) {
   if (!positive(maxFeasible) || maxFeasible % CONTEXT_GEAR_STEP !== 0) {
     return { status: 'unavailable', value: null, action: null };
   }
-  const fit = Math.min(ceiling, maxFeasible);
   let value = null;
-  for (let index = OUTPUT_PRESETS.length - 1; index >= 0; index -= 1) {
-    if (OUTPUT_PRESETS[index] <= fit) { value = OUTPUT_PRESETS[index]; break; }
+  if (mode === 'legacy') {
+    const fit = Math.min(ceiling, maxFeasible);
+    for (let index = OUTPUT_PRESETS.length - 1; index >= 0; index -= 1) {
+      if (OUTPUT_PRESETS[index] <= fit) { value = OUTPUT_PRESETS[index]; break; }
+    }
+    if (value === null) value = ceiling <= maxFeasible ? ceiling : maxFeasible;
+  } else if (mode === 'proportional') {
+    const ratio = LABELS[key];
+    if (!positive(ratio * 4)) return { status: 'unavailable', value: null, action: null };
+    const smallest = OUTPUT_PRESETS[0];
+    if (ceiling < smallest) {
+      // Already below the common range: never raise and never invent a tiny
+      // automatic decrease. Read planning still verifies that it fits.
+      value = ceiling;
+    } else {
+      const target = Math.floor(ceiling * ratio);
+      if (target < smallest) {
+        value = smallest;
+        if (value > maxFeasible) return { status: 'unavailable', value: null, action: null };
+      } else {
+        const fit = Math.min(target, maxFeasible);
+        for (let index = OUTPUT_PRESETS.length - 1; index >= 0; index -= 1) {
+          if (OUTPUT_PRESETS[index] <= fit) { value = OUTPUT_PRESETS[index]; break; }
+        }
+        if (value === null) return { status: 'unavailable', value: null, action: null };
+      }
+    }
+  } else {
+    return { status: 'unavailable', value: null, action: null };
   }
-  if (value === null) value = ceiling <= maxFeasible ? ceiling : maxFeasible;
   if (!positive(value) || value !== current && value % CONTEXT_GEAR_STEP !== 0) {
     return { status: 'unavailable', value: null, action: null };
   }
@@ -106,7 +137,8 @@ export function pairedGearOutput({ key, ceiling, current, maxFeasible }) {
  * Complete host-side plan for one gear. Reachability also checks that each
  * intermediate native write is legal in the order it would be applied.
  */
-export function planGearChoice({ key, window, currentWindow, currentOutput, outputEditable, compaction, explicit, ceiling }) {
+export function planGearChoice({ key, window, currentWindow, currentOutput, outputEditable, compaction, explicit, ceiling,
+  mode = DEFAULT_OUTPUT_PAIRING, nativeRestore = false }) {
   const native = positive(currentOutput) ? currentOutput : null;
   const policy = compaction ?? {};
   const fits = (width, output) => positive(width) && fitsBudget(width, explicit ?? output, policy.active)
@@ -115,7 +147,7 @@ export function planGearChoice({ key, window, currentWindow, currentOutput, outp
     return { reachable: false, desiredOutput: null, action: null, reason: 'budget-unavailable' };
   }
   const maxFeasible = key === 'max' ? null : maxFeasibleOutput(window, { active: policy.active, next: policy.next, explicit });
-  const target = pairedGearOutput({ key, ceiling, current: native, maxFeasible });
+  const target = pairedGearOutput({ key, ceiling, current: native, maxFeasible, mode, nativeRestore });
   if (target.status !== 'ready') return { reachable: false, desiredOutput: null, action: null, reason: 'budget-unavailable' };
   const desiredOutput = target.value;
   if (desiredOutput !== native && !outputEditable) {
@@ -126,4 +158,13 @@ export function planGearChoice({ key, window, currentWindow, currentOutput, outp
   else if (desiredOutput < native) reachable = fits(currentWindow, desiredOutput) && fits(window, desiredOutput);
   else reachable = fits(window, native) && fits(window, desiredOutput);
   return { reachable, desiredOutput, action: target.action, reason: reachable ? null : 'budget-unavailable' };
+}
+
+/**
+ * A gear can be committed when it is a different choice, or when the current
+ * gear's paired output still differs from what the selected rule would apply.
+ * This makes the already-selected gear actionable after switching rules.
+ */
+export function shouldCommitGear(selectedKey, gear) {
+  return Boolean(gear?.key) && (selectedKey !== gear.key || gear.action !== 'keep');
 }

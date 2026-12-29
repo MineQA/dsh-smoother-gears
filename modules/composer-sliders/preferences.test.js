@@ -99,8 +99,12 @@ async function openHost(tables, agents, teams) {
         assert.equal(name, 'dsh_smoother_gears_favorites');
         assert.equal(version, 1);
         assert.equal(compatibleVersions, undefined);
-      } else {
+      } else if (name === 'dsh_smoother_gears_gear_memory') {
         assert.equal(name, 'dsh_smoother_gears_gear_memory');
+        assert.equal(version, 1);
+        assert.equal(compatibleVersions, undefined);
+      } else {
+        assert.equal(name, 'dsh_smoother_gears_output_pairing');
         assert.equal(version, 1);
         assert.equal(compatibleVersions, undefined);
       }

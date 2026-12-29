@@ -353,6 +353,7 @@ function pressureThreshold(window2, output, policy) {
 // modules/composer-sliders/context-gears.js
 var CONTEXT_GEAR_STEP = 1e3;
 var OUTPUT_PRESETS = Object.freeze([32e3, 64e3, 128e3, 256e3]);
+var OUTPUT_PAIRING_MODES = Object.freeze(["proportional", "legacy"]);
 var LABELS = Object.freeze({
   light: 0.25,
   balanced: 0.5,
@@ -397,6 +398,9 @@ function deriveContextGears(state) {
     custom: current !== null && selectedKey === null
   };
 }
+function shouldCommitGear(selectedKey, gear) {
+  return Boolean(gear?.key) && (selectedKey !== gear.key || gear.action !== "keep");
+}
 
 // modules/composer-sliders/token-format.js
 var grouped = new Intl.NumberFormat();
@@ -434,6 +438,15 @@ var messages = {
     tuneTrigger: "Fine-tune context and budget",
     tuneTitle: "Budget fine-tune",
     tuneCaption: "Scales with the model maximum; drag the slider to customize.",
+    outputRule: "Output rule for smaller gears",
+    shrinkOutput: "Shrink output by window share",
+    modeNew: "New \xB7 proportional",
+    modeOld: "Old \xB7 cap-first",
+    proportionalHelp: "Light 25%, Balanced 50%: multiply the saved output cap by the share, then round down to a 256K / 128K / 64K / 32K preset.",
+    proportionalExample: "For example, 384K \u2192 Balanced 128K, Light 64K.",
+    legacyHelp: "Use the smaller of the saved output cap and the largest output the budget allows, then choose the largest common preset.",
+    legacyExample: "For example, 384K \u2192 Balanced 256K, Light 128K.",
+    modeScope: "Applies only to gears you choose next. The current budget is not changed automatically.",
     contextHelp: "The total window includes input and reserved output.",
     formulaRule: "Threshold = floor(min(window \xD7 ratio, window \u2212 reserved output \u2212 headroom)).",
     formula: "floor(min({window} \xD7 {ratio}, {window} \u2212 {output} \u2212 {headroom})) = {result}",
@@ -492,6 +505,15 @@ var messages = {
     tuneTrigger: "\u5FAE\u8C03\u4E0A\u4E0B\u6587\u4E0E\u9884\u7B97",
     tuneTitle: "\u9884\u7B97\u5FAE\u8C03",
     tuneCaption: "\u6309\u6A21\u578B\u4E0A\u9650\u81EA\u9002\u5E94\uFF1B\u62D6\u52A8\u6ED1\u5757\u53EF\u81EA\u5B9A\u4E49\u3002",
+    outputRule: "\u5C0F\u6321\u8F93\u51FA\u89C4\u5219",
+    shrinkOutput: "\u6309\u7A97\u53E3\u6BD4\u4F8B\u7F29\u51CF\u8F93\u51FA",
+    modeNew: "\u65B0\u7248 \xB7 \u6309\u6BD4\u4F8B",
+    modeOld: "\u65E7\u7248 \xB7 \u4E0A\u9650\u4F18\u5148",
+    proportionalHelp: "\u8F7B\u91CF 25%\u3001\u5747\u8861 50%\uFF1A\u539F\u8F93\u51FA\u4E0A\u9650 \xD7 \u6BD4\u4F8B\uFF0C\u518D\u5411\u4E0B\u53D6 256K / 128K / 64K / 32K \u9884\u8BBE\u3002",
+    proportionalExample: "\u4F8B\u5982 384K \u2192 \u5747\u8861 128K\u3001\u8F7B\u91CF 64K\u3002",
+    legacyHelp: "\u5728\u539F\u8F93\u51FA\u4E0A\u9650\u4E0E\u9884\u7B97\u5141\u8BB8\u7684\u6700\u5927\u8F93\u51FA\u4E2D\u53D6\u8F83\u5C0F\u503C\uFF0C\u518D\u53D6\u6700\u5927\u7684\u5E38\u7528\u9884\u8BBE\u3002",
+    legacyExample: "\u4F8B\u5982 384K \u2192 \u5747\u8861 256K\u3001\u8F7B\u91CF 128K\u3002",
+    modeScope: "\u4EC5\u5F71\u54CD\u4E4B\u540E\u70B9\u9009\u7684\u6321\u4F4D\uFF0C\u4E0D\u81EA\u52A8\u6539\u5199\u5F53\u524D\u9884\u7B97\u3002",
     contextHelp: "\u603B\u4E0A\u4E0B\u6587\u7A97\u53E3\u5305\u542B\u8F93\u5165\u548C\u9884\u7559\u8F93\u51FA\u3002",
     formulaRule: "\u9608\u503C = \u5411\u4E0B\u53D6\u6574\uFF08min(\u603B\u7A97\u53E3 \xD7 \u538B\u7F29\u6BD4\u4F8B, \u603B\u7A97\u53E3 \u2212 \u9884\u7559\u8F93\u51FA \u2212 \u5B89\u5168\u4F59\u91CF)\uFF09\u3002",
     formula: "\u230Amin({window} \xD7 {ratio}, {window} \u2212 {output} \u2212 {headroom})\u230B = {result}",
@@ -545,7 +567,7 @@ var css = `
   .lcsl-icon { flex: none; }
   .lcsl-panel { box-sizing: border-box; position: fixed; z-index: 1100; display: flex; flex-direction: column;
     width: min(320px, calc(100vw - 24px));
-    max-height: min(375px, var(--lcsl-space, calc(100dvh - 96px))); overflow: hidden; padding: 4px;
+    max-height: min(440px, var(--lcsl-space, calc(100dvh - 96px))); overflow: hidden; padding: 4px;
     font-size: 13px; line-height: 1.5; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-2);
     border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; box-shadow: var(--dsw-elevation-prominent); }
   .lcsl-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -625,7 +647,7 @@ var css = `
   .lcsl-budget-head > .lcsl-range-meta { margin-inline-start: auto; }
   .lcsl-head > .lcsl-value { margin-inline-start: auto; }
   .lcsl-help-budget { box-sizing: border-box; padding: 10px;
-    max-height: min(260px, max(72px, calc(var(--lcsl-space, 375px) - 64px))); }
+    max-height: min(260px, max(72px, calc(var(--lcsl-space, 440px) - 64px))); }
   .lcsl-help-line { display: block; }
   .lcsl-help-title { font-weight: 650; }
   .lcsl-help-rule, .lcsl-help-formula { margin-block-start: 3px; color: var(--dsw-alias-label-secondary); }
@@ -670,6 +692,20 @@ var css = `
   .lcsl-tune-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 650; }
   .lcsl-tune-fields > .lcsl-section:first-child { border-block-start: 0; }
   .lcsl-tune-caption { margin: 0 8px 3px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+  .lcsl-output-rule { padding: 8px 8px 9px; border-block-end: 1px solid var(--dsw-alias-border-l1); }
+  .lcsl-output-rule-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+  .lcsl-output-rule-title { font-weight: 650; }
+  .lcsl-output-mode { display: inline-flex; align-items: center; gap: 5px; flex: none; white-space: nowrap;
+    color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 600; }
+  .lcsl-output-mode::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .lcsl-output-mode[data-mode='proportional'] { color: var(--dsw-alias-state-business-primary); }
+  .lcsl-panel .lcsl-output-rule-toggle { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; width: 100%; min-height: 30px; padding: 2px 0; text-align: start; }
+  .lcsl-output-rule-toggle-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .lcsl-output-rule-help, .lcsl-output-rule-scope { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px;
+    line-height: 1.5; overflow-wrap: anywhere; }
+  .lcsl-output-rule-help { margin-block-start: 2px; }
+  .lcsl-output-rule-scope { margin-block-start: 3px; font-size: 11px; color: var(--dsw-alias-label-caption); }
   .lcsl-effort-viewport { width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none;
     margin: 3px auto 0; }
   .lcsl-effort-viewport::-webkit-scrollbar { display: none; }
@@ -1109,6 +1145,52 @@ function BudgetField({
   );
 }
 var gearMessages = { light: "gearLight", balanced: "gearBalanced", max: "gearMax" };
+function OutputPairingControl({ id, t, mode, disabled, saving, onToggle }) {
+  const proportional = mode === "proportional";
+  const titleId = `${id}-title`;
+  const actionId = `${id}-action`;
+  const helpId = `${id}-help`;
+  return (0, import_react3.createElement)(
+    "section",
+    { className: "lcsl-output-rule", "aria-labelledby": titleId },
+    (0, import_react3.createElement)(
+      "div",
+      { className: "lcsl-output-rule-head" },
+      (0, import_react3.createElement)("span", { id: titleId, className: "lcsl-output-rule-title" }, t("outputRule")),
+      (0, import_react3.createElement)("span", { className: "lcsl-output-mode", "data-mode": mode }, t(proportional ? "modeNew" : "modeOld"))
+    ),
+    (0, import_react3.createElement)(
+      "button",
+      {
+        type: "button",
+        className: "lcsl-output-rule-toggle",
+        role: "switch",
+        "aria-checked": proportional,
+        "aria-labelledby": `${titleId} ${actionId}`,
+        "aria-describedby": helpId,
+        "aria-busy": saving || void 0,
+        disabled: disabled || !onToggle,
+        onClick: () => {
+          if (!disabled && onToggle) onToggle(proportional ? "legacy" : "proportional");
+        }
+      },
+      (0, import_react3.createElement)(
+        "span",
+        { id: actionId, className: "lcsl-output-rule-toggle-label" },
+        t("shrinkOutput"),
+        saving && (0, import_react3.createElement)("span", { className: "lcsl-budget-saving", role: "status" }, t("working"))
+      ),
+      (0, import_react3.createElement)("span", { className: "lcsl-switch", "aria-hidden": true })
+    ),
+    (0, import_react3.createElement)(
+      "div",
+      { id: helpId },
+      (0, import_react3.createElement)("p", { className: "lcsl-output-rule-help" }, t(proportional ? "proportionalHelp" : "legacyHelp")),
+      (0, import_react3.createElement)("p", { className: "lcsl-output-rule-help" }, t(proportional ? "proportionalExample" : "legacyExample")),
+      (0, import_react3.createElement)("p", { className: "lcsl-output-rule-scope" }, t("modeScope"))
+    )
+  );
+}
 function ContextGearOverview({
   id,
   t,
@@ -1121,12 +1203,14 @@ function ContextGearOverview({
   busy,
   displayTokens,
   describe,
+  actions,
   onCommit,
   onOpenTune,
   moreRef
 }) {
   const derived = deriveContextGears(state ? { ...state, current: shown } : void 0);
   const ready = derived.status === "ready" && derived.gears.length > 0;
+  const gears = derived.gears.map((gear) => ({ ...gear, action: actions?.[gear.key] }));
   const disabled = locked || !state?.canEdit;
   const statusText = t(status === "loading" ? "loading" : "unavailable");
   const labelId = `${id}-context-label`;
@@ -1160,7 +1244,7 @@ function ContextGearOverview({
       ready ? (0, import_react3.createElement)(
         "div",
         { className: "lcsl-gears", role: "group", "aria-labelledby": labelId },
-        derived.gears.map((gear) => (0, import_react3.createElement)(
+        gears.map((gear) => (0, import_react3.createElement)(
           "button",
           {
             key: gear.key,
@@ -1170,7 +1254,7 @@ function ContextGearOverview({
             title: describe(gear.value),
             disabled: disabled || busy,
             onClick: () => {
-              if (!disabled && !busy && derived.selectedKey !== gear.key) onCommit(gear.value);
+              if (!disabled && !busy && shouldCommitGear(derived.selectedKey, gear)) onCommit(gear.value);
             }
           },
           (0, import_react3.createElement)("span", { className: "lcsl-gear-name" }, t(gearMessages[gear.key])),
@@ -1203,6 +1287,8 @@ function BudgetControls({
   view = "tune",
   onOpenTune,
   onSelectGear,
+  onSetGearMode,
+  savingMode = false,
   moreRef
 }) {
   const [preview, setPreview] = (0, import_react3.useState)(null);
@@ -1294,6 +1380,7 @@ function BudgetControls({
       ...context,
       availableKeys: (data?.gears ?? []).filter((gear) => gear.reachable).map((gear) => gear.key)
     } : void 0,
+    actions: Object.fromEntries((data?.gears ?? []).map((gear) => [gear.key, gear.action])),
     shown: window2,
     status,
     saving: status === "saving" && pending?.context !== void 0,
@@ -1312,6 +1399,14 @@ function BudgetControls({
   return (0, import_react3.createElement)(
     "div",
     { className: "lcsl-tune-fields" },
+    data?.outputPairing && (0, import_react3.createElement)(OutputPairingControl, {
+      id: `${id}-output-pairing`,
+      t,
+      mode: data.outputPairing,
+      disabled: locked || busy || status === "saving",
+      saving: savingMode,
+      onToggle: onSetGearMode
+    }),
     field("context", context, window2, displayTokens, tokens, hint(`${id}-context-label`, "context", contextHelp), void 0, t("tuneCaption")),
     field("output", output, maxTokens, displayTokens, tokens),
     field(
@@ -1493,7 +1588,7 @@ function Picker({ available, directory, locked, modelAccess, renderSlot, resolve
       const cardWidth = panel.current.offsetWidth;
       const above = rect.top - 18;
       const below = height - rect.bottom - 18;
-      const placeAbove = above >= Math.min(375, below);
+      const placeAbove = above >= Math.min(440, below);
       panel.current.style.left = `${Math.max(12, Math.min(width - cardWidth - 12, rect.right - cardWidth))}px`;
       panel.current.style.top = placeAbove ? "" : `${rect.bottom + 6}px`;
       panel.current.style.bottom = placeAbove ? `${height - rect.top + 6}px` : "";
@@ -1661,6 +1756,23 @@ function Picker({ available, directory, locked, modelAccess, renderSlot, resolve
     next.timer = setTimeout(flush, 500);
     budgetPending.current = next;
     setRead((previous) => previous.route === route ? { ...previous, status: "saving", pending: Object.fromEntries(Object.entries(entries).map(([name, entry]) => [name, { field: name, value: entry.value }])) } : previous);
+  };
+  const chooseGearMode = (nextMode) => {
+    if (!current || controlsLocked || blocked || operation.current !== null || readStatus !== "ready" || !data?.outputPairing || data.outputPairing === nextMode) return;
+    const chosenRoute = route;
+    const selection = { provider: current.provider, model: current.model };
+    void run(async (signal) => {
+      const saved = await request({}, "gearMode", { mode: nextMode }, signal);
+      if (signal.aborted) return;
+      setRead((previous) => previous.route === chosenRoute && previous.status === "ready" ? { route: chosenRoute, status: "ready", data: { ...previous.data, outputPairing: saved.outputPairing ?? nextMode } } : previous);
+      try {
+        const latest = await request(identity(selection), "read", {}, signal);
+        if (!signal.aborted) setRead((previous) => previous.route === chosenRoute ? { route: chosenRoute, status: "ready", data: latest } : previous);
+      } catch (error2) {
+        if (!signal.aborted) setReload((value) => value + 1);
+        throw error2;
+      }
+    }, "gearMode");
   };
   const modelName = model?.name ?? current?.model ?? t("select");
   const groupName = (group) => group.id === "deepseek-account" ? t("account") : group.name;
@@ -1892,7 +2004,9 @@ function Picker({ available, directory, locked, modelAccess, renderSlot, resolve
             busy: mutationBusy,
             help,
             setHelp,
-            onCommit: chooseBudget
+            onCommit: chooseBudget,
+            onSetGearMode: chooseGearMode,
+            savingMode: busyTask === "gearMode"
           }),
           readStatus === "error" && (0, import_react3.createElement)(
             "div",

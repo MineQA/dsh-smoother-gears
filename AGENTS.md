@@ -7,34 +7,37 @@
 - 保持包名、挂载 id、客户端命名空间、API 路径和存储域独立；不要改回上游名字，也不要读取原版插件的私有存储来做迁移。
 - 当前本地版本固定为 `1.8.2-local.1`、`private: true`，尚未正式发布。不要在未获要求时升版、发布、恢复上游 Trusted Publishing 流程或安装发布包。
 - `LICENSE`、`NOTICE` 和 [CHANGELOG.md](CHANGELOG.md) 的上游历史保留；本分支记录加在同版本顶部并注明本地未发布。已按用户明确要求初始化 Git 并归档到 MineQA 的私有 GitHub 仓库；不要擅自强推、改写公开历史、创建发布标签或覆盖原版安装目录。`node_modules/` 不入库，`dist/`、源码、文档和 `docs/assets` 截图是有意跟踪的交付内容。
-- 实际上下文、输出和压缩值仍由 DSH 原生配置保存。三挡只提交配套整数；不要把挡位名另存成模式，不要改 DSH 主体或推理/团队记忆。
+- 实际上下文、输出和压缩值仍由 DSH 原生配置保存。三挡只提交配套整数；不要把挡位名存成模式，不要改 DSH 主体或推理/团队记忆。可持久化的只是“选择哪套配套算法”的全局偏好。
 
 ## 当前实现地图
 
-- [context-gears.js](modules/composer-sliders/context-gears.js)：纯预算推导。三挡为模型原生最大窗口的 25%／50%／100%，向下取整千；小挡从 `256K/128K/64K/32K` 取不超过用户输出上限且预算可达的最大预设，低上限不抬高，无预设取合法最大整千；最大挡恢复原上限。没有旧版按当前可编辑范围夹紧三挡的逻辑。
-- [index.js](modules/composer-sliders/index.js)：主机 `gear/context/output/threshold` 串行写入，`read` 只读不入写队列。小挡先降输出后降窗口，升挡先升窗口再升输出；最大挡释放自动生成的恢复 journal。写入前登记补偿，失败逆序恢复原生值、精确的 journal 和自动记忆。活动生成保护只在 `agent.status === 'running'` 且冻结的 `requestHeader.config.maxTokens` 大于目标窗口时阻止点挡；这是写前检查，不是覆盖整个异步生命周期的容量锁，也不是主程序竞态修复。
-- 独立自动记忆：`dsh_smoother_gears_gear_memory` v1 的 `output` 表，键为 `JSON.stringify([provider, model])`，值为 `{ceiling, applied, baselineGenerated}`。本插件 `dsh_smoother_gears_preferences` v2 的 `baseline` 仍保存原生恢复 journal；只清本事务自动生成的条目，不动其它路由既有手动 baseline（本机当前有无关的 `hy4-flash` 手动记录）。手动调输出会清自动记忆并以手动值为新 ceiling；普通打开、切模型、回读不写。
-- [client.js](modules/composer-sliders/client.js)：三挡只展示主机证明可达的选项，保存中禁用；底栏 `.lcsl-context` 是 `aria-hidden` 的纯数字实际窗口徽标，可访问名称由按钮提供。弹层小图上方的 CUA 缩略悬浮层不属于插件界面。
+- [context-gears.js](modules/composer-sliders/context-gears.js)：纯预算推导。三挡为模型原生最大窗口的 25%／50%／100%，向下取整千。`pairedGearOutput` / `planGearChoice` 显式接收 `mode`，并导出 `OUTPUT_PAIRING_MODES`、`DEFAULT_OUTPUT_PAIRING='proportional'`、`shouldCommitGear`。
+  - **新版 proportional（默认）**：小挡先算 `P × 25%/50%`，再取不超过目标与可行值 `F` 的最大常用预设 `256K/128K/64K/32K`；预设超过预算继续下探。`P≥32K` 但比例目标低于 32K 时用最小预设 32K（须可行且≤P）；`P<32K` 保持原值、不抬高、不生成自动记忆。`P=384K` 得 `384/128/64K`。
+  - **旧版 legacy**：保留原行为，小挡在 `min(P,F)` 下取最大常用预设，低于最小预设时取合法且不超过上限的最大整千；`P=384K` 得 `384/256/128K`。
+  - 最大挡不改比例，恢复原生窗口与原上限 `P`。`nativeRestore:true` 仅用于 `baselineGenerated:true` 的自动记录走原生恢复非整千输出上限；非自动非整千仍不可直接写入。
+  - `shouldCommitGear(selectedKey, gear)`：不同挡位可提交；已选中的挡位只有 `gear.action !== 'keep'` 时允许再次提交，用于切换模式后重算配套输出。
+- [index.js](modules/composer-sliders/index.js)：主机 `gear/context/output/threshold` 串行写入，`read` 只读不入写队列。小挡先降输出后降窗，升挡先升窗再升输出；写入前登记补偿，失败逆序恢复原生值、精确 journal 和旧自动记忆。最大挡只释放自动生成的记录。活动生成保护只在 `agent.status==='running'` 且冻结的 `requestHeader.config.maxTokens > gear.value` 时写前409拒绝；这是写前检查，不是覆盖整个异步生命周期的容量锁，也不是主程序竞态修复。
+- 独立自动记忆：`dsh_smoother_gears_gear_memory` v1 的 `output` 表，键 `JSON.stringify([provider, model])`，值 `{ceiling, applied, baselineGenerated}`。偏好 `dsh_smoother_gears_preferences` v2 的 `baseline` 仍保存原生恢复 journal；只清本事务自动生成的条目，不动其它路由既有手动 baseline（本机有无关 `hy4-flash` 手动记录）。手动调输出清除自动记忆并以手动值为新 ceiling；普通打开、切模型、回读不写。旧版 `applied=256000` 与新版的 `applied=128000` 共用结构，不需要迁移。
+- 模式偏好：独立域 `dsh_smoother_gears_output_pairing` v1、表 `preference`、键 `default`，值为 `proportional` 或 `legacy`，缺失时新版。**DSH 存储不允许向既有 preferences v2 单元追加表**（实测会报 `invalid table name` 并激活失败），所以用第四个独立域，不要改回向旧单元加表。`gearMode` 动作只写这条偏好，走同一个 `saveModel` 串行队列但不写原生预算、不删记忆、不动 journal；失败旧模式继续有效。`read` 响应顶层 `outputPairing` 给出实际模式，所有 gear 响应也经 `readLimits` 带上它。
+- [client.js](modules/composer-sliders/client.js)：三挡只展示主机证明可达的选项，保存中禁用；底栏 `.lcsl-context` 是 `aria-hidden` 的纯数字实际窗口徽标。`OutputPairingControl` 只在「预算微调」`BudgetControls view="tune"` 页头下方渲染：`role="switch"`、`aria-checked` 对应新版、主题色轨道复用 `.lcsl-switch`；状态文字/公式/示例/范围均有中英 `messages`。点击后等主机确认才更新状态并只读刷新 `read`，失败显示本地化错误。一级菜单和底栏不显示开关。`ContextGearOverview` 根据主机 `gear.action` 使用 `shouldCommitGear` 决定是否响应已选中挡位。微调面板高度上限及相关定位阈值是 **440px**（`max-height: min(440px, …)`、help fallback 440px、`placeAbove` 比较 440）：这是为了在实机窗口里完整容纳开关、说明与三条滑杆（含底部压缩比例），不要误缩回 375px；替换说明文案或增删行后应重新在真实窗口核对。
 
 ## 修改与验证
 
-- 改了 `modules/`、入口或清单后先构建再验证：`node bundle.mjs`，然后 `node --test --test-isolation=none --test-reporter=spec`。Windows 下省略 `--test-isolation=none` 可能因测试子进程权限失败；Node 不在 PATH 时用本机 runtime 绝对路径调用同一命令。
-- [context-gears.test.js](modules/composer-sliders/context-gears.test.js) 覆盖纯规则、低输出上限、600K 配套与非法输入；[gear-budget.test.js](modules/composer-sliders/gear-budget.test.js) 覆盖主机真实序列化、独立记忆重开、手动优先、非整千原生值、活动冻结预留及落盘后抛错的补偿。最终验收为全套 129 项通过；改动后再以实际运行结果为准，不沿用旧数字。
-- `dist/` 虽为运行产物但属于交付内容；源码改动后必须重建并确认 `dist/` 含最终规则、无旧命名空间或临时诊断输出。只改 README/CHANGELOG/AGENTS 等文档不需要重建。
-- 改动界面时在真实 DSH 窗口检查布局、选中态、底栏纯数字徽标与保存后回读。运行中重载只通过当前插件管理器停用/启用本包；不要另起替代服务器。真实模型写入后必须恢复用户基线与清理自动记忆，保留无关手动 baseline；不要声称未做的实机回归，补偿失败或并发边界要如实披露。
-- [docs/assets](docs/assets) 的当前截图是最终构建真实窗口的无重绘裁剪：原生恢复 1M／384K／80%、均衡重载后 500K／256K／80%、活动生成拒绝降窗、纯数字底栏。更新截图时保留真实读数，不用示意图冒充实机结果。
+- 改了 `modules/`、入口或清单后先构建再验证：`node bundle.mjs`，然后 `node --test --test-isolation=none --test-reporter=spec`。Windows 下省略 `--test-isolation=none` 可能因测试子进程权限失败；Node 不在 PATH 时用本机 runtime 路径调用同一命令。
+- 当前自动化：**136 项通过、0 失败、0 跳过**；`context-gears.test.js` 14 项覆盖窗口比例、两套输出规则、预算更紧下探、低上限、精确恢复与可重选判定；`gear-budget.test.js` 19 项覆盖真实序列化、默认新版、持久模式只写偏好、重开、旧版/新版重应用、写入失败、活动冻结、非整千输出及落盘后抛错补偿。`preferences.test.js` 的存储桩覆盖三个独立域。改动后以实际输出更新 README/CHANGELOG/本文件，不沿用旧数字。
+- `dist/` 虽为运行产物但属于交付内容；源码改动后必须重建并确认 `dist/` 含最终规则及开关文案、无旧命名空间或临时诊断输出。只改文档不需要重建。
+- 改动界面时在真实 DSH 窗口检查二级页布局、开关颜色/状态/公式、保存中与失败、键盘 Esc/焦点、再次点击已选中挡位以及重载后持久化。运行中重载用当前插件管理器停用/启用本包，不另起服务器。真实模型写入后恢复用户基线与自动记忆；不要绕过活动生成保护，不把自动测试当成实机证据。
+- [docs/assets](docs/assets) 中 `balanced-500k.png`、`budget-fine-tune.png`、`context-gears.png`、`guard-running.png`、`numeric-badge-500k.png` 是 2026-12-27 **旧规则构建**的真实截图，保留为历史证据，不能当作新版界面截图。`output-rule-proportional.png`、`output-rule-legacy.png`、`output-rule-proportional-light.png`、`output-rule-restored.png` 是 2026-12-29 最终构建的真实窗口证据，均为原始 `2242×1368` CUA 截图的同一无重绘裁剪 `(1100,600,1800,1368)` → `700×768 RGB`，不调色、不缩放、不重绘；原始 RGBA 截图 SHA-256 依次为 `64659baf7ac96d6f4abff67eeda9db6e8ac6a093ce36c3b231b2845d50cf8d96`、`430d5aca8eec2ccc8a075ccf18f944e815f306f7886e95e5e0e6962040ca6ac7`、`93c161cd3b10ee18b46d2d81710c54ba8a9fb5ae2dfc6641215b010dbd7c401b`、`79d41ab5ac074d68387335bc8f35daf67a0d8f70fc3980a3d7d81bd87197dbbc`。新界面证据不得用旧图、示意图冒充；未来改界面后须重新用最终构建真实窗口取得并更新说明。
 
 ## 本机预览
 
-- 当前 desktop profile 以目录链接方式**只依赖本目录**；核对时 `package.json`、锁文件均无 `@ddraveller/smoother-dsh`，`node_modules/@ddraveller` 为空，整份 `.dsh` 数据目录也没有上游包副本。不要声称原版“仍在、只是停用”；回退前先重新安装并启用上游，再停用或移除本地包。本任务不修改上游源码或原版数据。
-- 只清理确认属于本任务的临时物（例如临时裁图、探针缓存、诊断备份）；不要删除 `node_modules`、`dist`、正式截图资产、真实用户存储或原版数据。
+- 当前 desktop profile 以目录链接方式**只依赖本目录**；核对时 `package.json`、锁文件均无 `@ddraveller/smoother-dsh`，`node_modules/@ddraveller` 为空，整份 `.dsh` 数据目录也没有上游包副本。回退前先重新安装并启用上游，再停用或移除本地包。本任务不修改上游源码或原版数据。
+- 只清理确认属于本任务的临时物；不要删除 `node_modules`、`dist`、正式截图资产、真实用户存储或原版数据。
 
 ## 最终本地状态（维护速查）
 
-- 稳定源与安装：源目录 `E:\dshTemp\dsh-smoother-gears`；desktop profile 的 `dsh-smoother-gears` 是指向该目录的目录链接。改动源码后必须重新构建，并在插件管理器停用/启用本包（不是重启整个 DSH）。
-- 本机 Node：`C:\Users\OneSnowmen\.dsh\dsh-runtimes\dsh-next-primary-runtime\dependencies\node\bin\node.exe`。最终构建产物 `dist/host.js` 805,647 字节、`dist/client.js` 220,004 字节；重复构建哈希一致。
-- 最终验收：全套 129 项通过、0 失败、0 跳过；其中 `gear-budget.test.js` 16 项。真实窗口最终停在 1M／384K／80%，自动记忆 `output` 为空。
-- 用户存储：`C:\Users\OneSnowmen\.dsh\storages\dsh_smoother_gears_gear_memory.json` 与 `dsh_smoother_gears_preferences.json`。后者含无关的 `["AxonHub","hy4-flash"]` 手动 baseline 和 `["AxonHub","deepseek-v4-flash"]` 的 `high` 推理等级；维护测试后应恢复原值，不要清空整张表。
-- 文档入口：[README.md](README.md) 面向使用与实机验收；本文件面向后续维护；[CHANGELOG.md](CHANGELOG.md) 顶部为同一未发布本地版本记录。`docs/assets` 的五张 PNG 来自最终真实窗口的无重绘裁剪。
-- 已知限制：活动生成保护是挡位保存入口的写前检查与补偿，不是全异步生命周期容量锁；轻量档实机成功下降、空闲手动拖动、强制异常补偿和 600K 其它模型界面未作为实机通过声明。不得用自动测试替代这些表述。
-- GitHub 归档：`origin` 为 `git@github.com:MineQA/dsh-smoother-gears.git`，私有仓库、默认分支 `main`。本仓库的本地 `core.sshCommand` 复用 `E:/dshTemp/dsh-axonhub-trace-headers/.git/github-deploy/` 的账户级 SSH 密钥与固定的 `known_hosts`；私钥在仓库外，绝不复制进工作树或提交。该部署目录若移动或权限被放宽，OpenSSH 会拒绝加载，需要修正本仓库的本地 SSH 配置；不要把密钥或 GitHub 凭据写入共享文档。
+- 稳定源与安装：`E:\dshTemp\dsh-smoother-gears`；desktop profile 的 `dsh-smoother-gears` 是指向该目录的目录链接。改动源码后必须重新构建，并通过插件管理器停用/启用本包重载（不是重启整个 DSH）。
+- 本机 Node：`C:\Users\OneSnowmen\.dsh\dsh-runtimes\dsh-next-primary-runtime\dependencies\node\bin\node.exe`。最终构建 `dist/host.js` 808,084 字节 / SHA-256 `483b39592e01a6b695bbbffb35876af975a3e46a0f3bd63d4877e628e32ff386`，`dist/client.js` 226,991 字节 / SHA-256 `05f4b0984727d1ad400991202f78498496174c1f4e48ba194bab33f1ca0e4b93`。最终产物已真实停用再启用本包，两次 `application: applied`；改源码后须重新构建并更新这里。
+- 存储：`dsh_smoother_gears_gear_memory.json`（自动记忆）、`dsh_smoother_gears_preferences.json`（effort/team/baseline）、`dsh_smoother_gears_output_pairing.json`（模式偏好，首次切换时创建）。**2026-12-29 最终验收并再次重载后**：自动记忆 `output:{}`；原生偏好 `baseline` 只保留既有 `["AxonHub","hy4-flash"]` 手动记录（max 533000 / lastApplied 266000 / restoreFromBase:false），`effort` 的 `deepseek-v4-flash` 为 `high`，`fast:{}`，`team.default:false`；`output_pairing.preference.default:"proportional"`。这些都是用户状态，不可清掉或替用户改成 legacy。
+- 已知限制：活动生成保护是写前检查与补偿，不是全生命周期锁，运行中标签不必然命中拒绝。2026-12-27 旧规则构建的历史验收含原生恢复及实拍 guard 拒绝。2026-12-29 最终构建已真实完成：新版默认→旧版只写偏好且原生/记忆时间戳不变→旧版下重选均衡输出升至256K→重载仍旧版且500K/256K→切回新版不改256K→新版重选均衡降至128K→新版轻量成功写入250K/64K→最大恢复1M/384K并清自动记忆→再次重载仍新版与原生预算。未在最终构建上实机回归的部分：整个桌面进程退出重开、强制落盘异常后的界面回滚、空闲时手动拖动、600K 等其它模型界面；自动化已覆盖事务/重开/补偿，不冒称这些做过最终版鼠标验收。README 对应记录为事实来源。
+- GitHub：`origin` 为 `git@github.com:MineQA/dsh-smoother-gears.git`，私有仓库、默认分支 `main`。本地 `core.sshCommand` 复用 `E:/dshTemp/dsh-axonhub-trace-headers/.git/github-deploy/` 的账户级密钥与固定 `known_hosts`；私钥在仓库外，绝不写入共享文档或提交。不要强推历史。

@@ -2,7 +2,7 @@
   "name": "dsh-smoother-gears",
   "version": "1.8.2-local.1",
   "type": "module",
-  "description": "Local smoother-dsh variant with three adaptive context-window gears paired with output limits and persistent gear memory, a numeric composer badge, fine-tuning and model favorites, plus Agent Teams memory, composer resizing and unsent-image editing.",
+  "description": "Local smoother-dsh variant with three adaptive context-window gears and selectable proportional or cap-first output pairing, persistent gear memory, a numeric composer badge, fine-tuning and model favorites, plus Agent Teams memory, composer resizing and unsent-image editing.",
   "license": "GPL-3.0-only",
   "private": true,
   "engines": { "dsh": ">=0.3.0-0 <0.4.0" },

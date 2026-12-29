@@ -8,6 +8,7 @@ const PROVIDER = 'BearLab';
 const MODEL = 'nova';
 const PREFS = 'dsh_smoother_gears_preferences';
 const GEAR = 'dsh_smoother_gears_gear_memory';
+const PAIRING = 'dsh_smoother_gears_output_pairing';
 const memoryKey = preferenceKey(PROVIDER, MODEL);
 const outputKey = JSON.stringify([PROVIDER, MODEL, 'output']);
 const standardConfig = () => ({
@@ -86,7 +87,10 @@ function openStorage(tables, hooks) {
   return {
     open: async spec => {
       if (spec.name === PREFS) { assert.equal(spec.version, 2); assert.deepEqual(spec.compatibleVersions, [1]); }
-      else { assert.equal(spec.version, 1); assert.equal(spec.compatibleVersions, undefined); }
+      else {
+        assert.equal(spec.version, 1); assert.equal(spec.compatibleVersions, undefined);
+        if (spec.name === PAIRING) assert.deepEqual(Object.keys(spec.tables), ['preference']);
+      }
       return { table: name => table(spec.name, name), close() {} };
     },
   };
@@ -118,7 +122,8 @@ async function openHost(native, tables, hooks = {}, agentOptions = {}, activity 
     assert.equal(response.headers.get('cache-control'), 'no-store');
     return { status: response.status, body: await response.json() };
   };
-  return { native, tables, warnings, send, read: () => send({ action: 'read' }), gear: window => send({ action: 'gear', window }) };
+  return { native, tables, warnings, send, read: () => send({ action: 'read' }), gear: window => send({ action: 'gear', window }),
+    gearMode: mode => send({ action: 'gearMode', mode }) };
 }
 
 const values = tables => {
@@ -138,6 +143,7 @@ test('paired gears lower output first, raise context first, survive a host reope
 
   const initial = await host.read();
   assert.equal(initial.status, 200);
+  assert.equal(initial.body.outputPairing, 'proportional', 'missing preference defaults to the new proportional rule');
   assert.equal(initial.body.context.current, 1000000);
   assert.equal(initial.body.output.current, 384000);
   assert.deepEqual(initial.body.gears, [
@@ -151,19 +157,19 @@ test('paired gears lower output first, raise context first, survive a host reope
   let result = await host.gear(500000);
   assert.equal(result.status, 200);
   assert.equal(result.body.context.current, 500000);
-  assert.equal(result.body.output.current, 256000);
-  assert.deepEqual(native.writes.at(-2).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 1000000, maxTokens: 256000 });
-  assert.deepEqual(native.writes.at(-1).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 500000, maxTokens: 256000 });
-  assert.deepEqual(values(tables).memory, { ceiling: 384000, applied: 256000, baselineGenerated: true });
+  assert.equal(result.body.output.current, 128000);
+  assert.deepEqual(native.writes.at(-2).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 1000000, maxTokens: 128000 });
+  assert.deepEqual(native.writes.at(-1).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 500000, maxTokens: 128000 });
+  assert.deepEqual(values(tables).memory, { ceiling: 384000, applied: 128000, baselineGenerated: true });
   assert.equal(values(tables).output.original.value, 384000);
   assert.equal(values(tables).context.lastApplied, 500000);
 
   result = await host.gear(250000);
   assert.equal(result.status, 200);
   assert.equal(result.body.context.current, 250000);
-  assert.equal(result.body.output.current, 128000);
-  assert.deepEqual(row(), { id: MODEL, contextWindow: 250000, maxTokens: 128000 });
-  assert.deepEqual(values(tables).memory, { ceiling: 384000, applied: 128000, baselineGenerated: true });
+  assert.equal(result.body.output.current, 64000);
+  assert.deepEqual(row(), { id: MODEL, contextWindow: 250000, maxTokens: 64000 });
+  assert.deepEqual(values(tables).memory, { ceiling: 384000, applied: 64000, baselineGenerated: true });
   assert.equal(result.body.output.hasRestore, undefined);
   assert.equal(result.body.output.canRestore, false, 'the original 384K output cannot fit the 250K window');
   const before = native.writes.length;
@@ -171,11 +177,11 @@ test('paired gears lower output first, raise context first, survive a host reope
   assert.equal(native.writes.length, before, 'reopening the picker only reads');
 
   // A fresh host reads the independent memory domain. It must pair from the
-  // original 384K ceiling, not from the currently applied 128K value.
+  // original 384K ceiling, not from the currently applied 64K value.
   host = await openHost(native, tables);
   const reopened = await host.read();
   assert.equal(reopened.body.context.current, 250000);
-  assert.equal(reopened.body.output.current, 128000);
+  assert.equal(reopened.body.output.current, 64000);
   assert.deepEqual(reopened.body.gears.map(({ key, value, action }) => ({ key, value, action })), [
     { key: 'light', value: 250000, action: 'keep' }, { key: 'balanced', value: 500000, action: 'raise' }, { key: 'max', value: 1000000, action: 'raise' },
   ]);
@@ -184,15 +190,15 @@ test('paired gears lower output first, raise context first, survive a host reope
   result = await host.gear(500000);
   assert.equal(result.status, 200);
   assert.equal(result.body.context.current, 500000);
-  assert.equal(result.body.output.current, 256000);
-  assert.deepEqual(native.writes.at(-2).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 500000, maxTokens: 128000 });
-  assert.deepEqual(native.writes.at(-1).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 500000, maxTokens: 256000 });
+  assert.equal(result.body.output.current, 128000);
+  assert.deepEqual(native.writes.at(-2).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 500000, maxTokens: 64000 });
+  assert.deepEqual(native.writes.at(-1).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 500000, maxTokens: 128000 });
 
   result = await host.gear(1000000);
   assert.equal(result.status, 200);
   assert.equal(result.body.context.current, 1000000);
   assert.equal(result.body.output.current, 384000);
-  assert.deepEqual(native.writes.at(-2).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 1000000, maxTokens: 256000 });
+  assert.deepEqual(native.writes.at(-2).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 1000000, maxTokens: 128000 });
   assert.deepEqual(native.writes.at(-1).providers[PROVIDER].models[0], { id: MODEL, contextWindow: 1000000, maxTokens: 384000 });
   assert.deepEqual(row(), { id: MODEL, contextWindow: 1000000, maxTokens: 384000 });
   assert.deepEqual(values(tables), { context: undefined, output: undefined, memory: undefined });
@@ -232,21 +238,21 @@ test('manual output tuning clears automatic memory and the next gear uses the ma
   const tables = new Map();
   const host = await openHost(native, tables);
   assert.equal((await host.gear(250000)).status, 200);
-  assert.equal(values(tables).memory.applied, 128000);
-  let result = await host.send({ action: 'output', maxTokens: 64000 });
+  assert.equal(values(tables).memory.applied, 64000);
+  let result = await host.send({ action: 'output', maxTokens: 128000 });
   assert.equal(result.status, 200);
-  assert.equal(result.body.output.current, 64000);
+  assert.equal(result.body.output.current, 128000);
   assert.equal(values(tables).memory, undefined, 'manual tuning forgets the automatic pairing');
-  assert.equal(values(tables).output.lastApplied, 64000);
+  assert.equal(values(tables).output.lastApplied, 128000);
 
   result = await host.gear(500000);
   assert.equal(result.status, 200);
   assert.equal(result.body.context.current, 500000);
-  assert.equal(result.body.output.current, 64000, 'the original automatic 256K preset is not reapplied over a manual cap');
-  assert.equal(values(tables).memory, undefined);
+  assert.equal(result.body.output.current, 64000, 'the new rule scales the manual 128K cap to the 64K balanced preset');
+  assert.deepEqual(values(tables).memory, { ceiling: 128000, applied: 64000, baselineGenerated: false });
   result = await host.gear(1000000);
   assert.equal(result.status, 200);
-  assert.equal(result.body.output.current, 64000);
+  assert.equal(result.body.output.current, 128000, 'max restores the manual cap, not the original automatic 384K');
   assert.equal(native.profile.providers[PROVIDER].models[0].contextWindow, 1000000);
   assert.equal(values(tables).memory, undefined);
 });
@@ -259,9 +265,12 @@ test('a pre-existing manual restoration baseline survives automatic pairing and 
   const manualJournal = values(tables).output;
   assert.equal(manualJournal.lastApplied, 256000);
   assert.equal((await host.gear(250000)).status, 200);
+  assert.equal(native.profile.providers[PROVIDER].models[0].maxTokens, 64000);
+  assert.deepEqual(values(tables).memory, { ceiling: 256000, applied: 64000, baselineGenerated: false });
+  assert.equal((await host.gear(500000)).status, 200);
   assert.equal(native.profile.providers[PROVIDER].models[0].maxTokens, 128000);
   assert.deepEqual(values(tables).memory, { ceiling: 256000, applied: 128000, baselineGenerated: false });
-  assert.equal((await host.gear(500000)).status, 200);
+  assert.equal((await host.gear(1000000)).status, 200);
   assert.equal(native.profile.providers[PROVIDER].models[0].maxTokens, 256000);
   assert.deepEqual(values(tables).memory, undefined);
   assert.equal(values(tables).output.original.value, 384000);
@@ -314,13 +323,13 @@ test('a running step keeps its frozen output reservation when the window is lowe
   let result = await host.gear(500000);
   assert.equal(result.status, 200);
   assert.equal(result.body.context.current, 500000);
-  assert.equal(result.body.output.current, 256000);
+  assert.equal(result.body.output.current, 128000);
   assert.equal((await host.gear(250000)).status, 409, 'the old 384K header still protects the in-flight step');
   activity.header = 128000;
   result = await host.gear(250000);
   assert.equal(result.status, 200);
   assert.equal(result.body.context.current, 250000);
-  assert.equal(result.body.output.current, 128000);
+  assert.equal(result.body.output.current, 64000);
   result = await host.gear(1000000);
   assert.equal(result.status, 200, 'restoring upward is always safe during generation');
   assert.deepEqual(native.profile.providers[PROVIDER].models[0], { id: MODEL, contextWindow: 1000000, maxTokens: 384000 });
@@ -429,7 +438,7 @@ test('a failed final memory delete restores the previous low gear, including its
   const result = await host.gear(1000000);
   assert.equal(result.status, 409);
   assert.match(result.body.error, /No budget change was kept/);
-  assert.deepEqual(native.profile.providers[PROVIDER].models[0], { id: MODEL, contextWindow: 250000, maxTokens: 128000 });
+  assert.deepEqual(native.profile.providers[PROVIDER].models[0], { id: MODEL, contextWindow: 250000, maxTokens: 64000 });
   assert.deepEqual(values(tables), { context: contextJournal, output: outputJournal, memory: record });
   assert.equal((await host.read()).body.context.canRestore, true);
 });
@@ -452,7 +461,7 @@ test('a final memory delete that took effect before its error is restored with t
   const result = await host.gear(1000000);
   assert.equal(result.status, 409);
   assert.match(result.body.error, /No budget change was kept/);
-  assert.deepEqual(native.profile.providers[PROVIDER].models[0], { id: MODEL, contextWindow: 250000, maxTokens: 128000 });
+  assert.deepEqual(native.profile.providers[PROVIDER].models[0], { id: MODEL, contextWindow: 250000, maxTokens: 64000 });
   assert.deepEqual(values(tables), previous);
   assert.equal(tables.get(GEAR)?.get('output')?.has(memoryKey), true);
   assert.deepEqual(host.warnings, []);
@@ -494,7 +503,7 @@ test('an incomplete compensation is reported as such instead of claiming a clean
   assert.match(result.body.error, /could not be fully restored.*Reload/);
   assert.equal(host.warnings.length, 1);
   // The first (output) edit refused compensation in this fault injection.
-  assert.equal(native.profile.providers[PROVIDER].models[0].maxTokens, 256000);
+  assert.equal(native.profile.providers[PROVIDER].models[0].maxTokens, 128000);
   assert.equal(native.profile.providers[PROVIDER].models[0].contextWindow, 1000000);
 });
 
@@ -511,5 +520,116 @@ test('gear requests are serialized and a queued choice sees the result of the pr
   assert.deepEqual(native.writes.map(next => {
     const row = next.providers[PROVIDER].models[0];
     return [row.contextWindow, row.maxTokens];
-  }), [[1000000, 128000], [250000, 128000], [500000, 128000], [500000, 256000], [1000000, 256000], [1000000, 384000]]);
+  }), [[1000000, 64000], [250000, 64000], [500000, 64000], [500000, 128000], [1000000, 128000], [1000000, 384000]]);
+});
+
+test('the output rule is persisted across reopen, never rewrites a budget by itself, and lets the selected gear be reapplied', async () => {
+  const native = nativeFixture();
+  const tables = new Map();
+  let host = await openHost(native, tables);
+  let result = await host.gear(500000);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.context.current, 500000);
+  assert.equal(result.body.output.current, 128000);
+  assert.deepEqual(values(tables).memory, { ceiling: 384000, applied: 128000, baselineGenerated: true });
+  const writesAfterNewGear = native.writes.length;
+  const beforeSwitch = structuredClone(values(tables));
+
+  result = await host.gearMode('legacy');
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { outputPairing: 'legacy' });
+  assert.equal(native.writes.length, writesAfterNewGear, 'switching the rule does not touch native settings');
+  assert.deepEqual(values(tables), beforeSwitch, 'switching keeps managed baselines and automatic memory');
+  assert.equal(tables.get(PAIRING).get('preference').get('default'), 'legacy');
+  let read = await host.read();
+  assert.equal(read.body.outputPairing, 'legacy');
+  assert.equal(read.body.context.current, 500000);
+  assert.equal(read.body.output.current, 128000, 'the old applied value remains visible until a gear is chosen again');
+  assert.equal(read.body.gears.find(({ key }) => key === 'balanced').action, 'raise');
+  assert.equal(native.writes.length, writesAfterNewGear, 'reading the switched preference performs no writes');
+
+  // A fresh host reads the persisted preference. Clicking the already-selected
+  // balanced gear applies the legacy target from the remembered 384K ceiling.
+  host = await openHost(native, tables);
+  read = await host.read();
+  assert.equal(read.body.outputPairing, 'legacy');
+  result = await host.gear(500000);
+  assert.equal(result.status, 200);
+  assert.deepEqual(read.body.gears.find(({ key }) => key === 'balanced').action, 'raise');
+  assert.equal(result.body.context.current, 500000);
+  assert.equal(result.body.output.current, 256000);
+  assert.deepEqual(values(tables).memory, { ceiling: 384000, applied: 256000, baselineGenerated: true });
+  assert.equal(values(tables).output.original.value, 384000);
+
+  result = await host.gearMode('proportional');
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { outputPairing: 'proportional' });
+  assert.equal(native.writes.length, writesAfterNewGear + 1);
+  host = await openHost(native, tables);
+  read = await host.read();
+  assert.equal(read.body.outputPairing, 'proportional');
+  assert.equal(read.body.output.current, 256000, 'switching back does not silently lower the legacy 256K output');
+  assert.equal(read.body.gears.find(({ key }) => key === 'balanced').action, 'lower');
+  result = await host.gear(500000);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.context.current, 500000);
+  assert.equal(result.body.output.current, 128000);
+  assert.deepEqual(values(tables).memory, { ceiling: 384000, applied: 128000, baselineGenerated: true });
+
+  result = await host.gear(1000000);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.outputPairing, 'proportional');
+  assert.deepEqual(native.profile.providers[PROVIDER].models[0], { id: MODEL, contextWindow: 1000000, maxTokens: 384000 });
+  assert.deepEqual(values(tables), { context: undefined, output: undefined, memory: undefined });
+  assert.equal(tables.get(PAIRING).get('preference').get('default'), 'proportional');
+
+  const writesBeforeInvalid = native.writes.length;
+  for (const invalid of ['fast', true, null, undefined]) {
+    const response = await host.send({ action: 'gearMode', mode: invalid });
+    assert.equal(response.status, 400, `reject invalid mode ${String(invalid)}`);
+  }
+  assert.equal(native.writes.length, writesBeforeInvalid);
+  assert.equal((await host.read()).body.outputPairing, 'proportional');
+});
+
+test('a failed output-rule preference write keeps the previous mode without changing any budget', async () => {
+  const native = nativeFixture();
+  const tables = new Map();
+  let fail = true;
+  const host = await openHost(native, tables, {
+    put: (domain, table, key) => {
+      if (fail && domain === PAIRING && table === 'preference' && key === 'default') throw new Error('storage busy');
+    },
+  });
+  const result = await host.gearMode('legacy');
+  assert.equal(result.status, 500);
+  assert.match(result.body.error, /could not read or save/);
+  assert.equal(native.writes.length, 0);
+  assert.equal(tables.get(PAIRING).get('preference').get('default'), undefined);
+  assert.equal((await host.read()).body.outputPairing, 'proportional');
+  fail = false;
+  assert.equal((await host.gearMode('legacy')).status, 200);
+  assert.equal((await host.read()).body.outputPairing, 'legacy');
+  assert.equal(native.writes.length, 0);
+});
+
+test('an automatic proportional pairing restores an unaligned native output ceiling exactly', async () => {
+  const native = nativeFixture({
+    providers: { [PROVIDER]: { api: 'openai-responses', models: [{ id: MODEL, contextWindow: 1000000, maxTokens: 384500 }] } },
+  }, 384500);
+  const tables = new Map();
+  const host = await openHost(native, tables);
+  const row = () => native.profile.providers[PROVIDER].models[0];
+  assert.equal((await host.read()).body.output.current, 384500);
+  let result = await host.gear(500000);
+  assert.equal(result.status, 200);
+  assert.deepEqual(row(), { id: MODEL, contextWindow: 500000, maxTokens: 128000 });
+  assert.deepEqual(values(tables).memory, { ceiling: 384500, applied: 128000, baselineGenerated: true });
+  assert.equal(values(tables).output.original.value, 384500);
+  result = await host.gear(1000000);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.output.current, 384500);
+  assert.deepEqual(row(), { id: MODEL, contextWindow: 1000000, maxTokens: 384500 });
+  assert.deepEqual(values(tables), { context: undefined, output: undefined, memory: undefined });
+  assert.deepEqual(host.warnings, []);
 });
