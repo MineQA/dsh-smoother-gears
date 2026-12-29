@@ -205,9 +205,7 @@ const css = `
   .lcsl-gear-value { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.35;
     font-variant-numeric: tabular-nums; }
   .lcsl-panel .lcsl-gear[aria-pressed='true'], .lcsl-panel .lcsl-gear[aria-pressed='true']:not(:disabled):hover {
-    position: relative; z-index: 1; color: var(--dsw-alias-state-business-primary);
-    border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-border-l1));
-    background: var(--dsw-alias-state-business-tertiary); }
+    color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }
   .lcsl-gear[aria-pressed='true'] .lcsl-gear-value { color: inherit; }
   .lcsl-panel .lcsl-gear-more { box-sizing: border-box; display: inline-grid; flex: none; place-items: center;
     width: 34px; min-width: 34px; min-height: 46px; padding: 0; color: var(--dsw-alias-label-secondary);

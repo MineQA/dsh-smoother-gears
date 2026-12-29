@@ -5,11 +5,11 @@
 > 这是基于上游 [smoother-dsh](https://github.com/KillIsLeakedLove/smoother-dsh) **v1.8.2** 源码的独立本地分支，当前仍是未正式发布的 `1.8.2-local.1`（`private: true`）。源码归档在 MineQA 的私有 GitHub 仓库 [dsh-smoother-gears](https://github.com/MineQA/dsh-smoother-gears)，没有发布到 npm；包名、挂载标识、接口和存储域均独立，也不覆盖原版插件。
 
 <p align="center">
-  <img src="docs/assets/output-rule-proportional.png" width="340" alt="2026-12-29 最终构建实机：新版按比例蓝色开启，均衡实际窗口 500K、最大输出 128K、压缩比例 80%，底栏 500K">
-  <img src="docs/assets/output-rule-legacy.png" width="340" alt="2026-12-29 最终构建实机：切到旧版上限优先后灰色关闭，当前预算仍为 500K、128K、80%，底栏 500K">
+  <img src="docs/assets/output-rule-proportional.png" width="340" alt="2026-12-29 双模式功能验收实机：新版按比例蓝色开启，均衡实际窗口 500K、最大输出 128K、压缩比例 80%，底栏 500K">
+  <img src="docs/assets/output-rule-legacy.png" width="340" alt="2026-12-29 双模式功能验收实机：切到旧版上限优先后灰色关闭，当前预算仍为 500K、128K、80%，底栏 500K">
 </p>
 
-<p align="center"><sub><b>最终构建真实窗口（2026-12-29）</b>：AxonHub / DeepSeek V4.1 Flash，压缩比例 80%。左为新版·按比例的蓝色开启态，右为切到旧版·上限优先后的灰色关闭态；只切换规则，当前预算仍是 500K／128K／80%。验收结束已恢复原生 1M／384K／80% 并保持新版，见下方<a href="#最终构建实际验收2026-12-29本机真实窗口">验收记录</a>和<a href="docs/assets/output-rule-restored.png">最终重载实拍</a>。</sub></p>
+<p align="center"><sub><b>双模式功能验收真实窗口（2026-12-29）</b>：AxonHub / DeepSeek V4.1 Flash，压缩比例 80%。左为新版·按比例的蓝色开启态，右为切到旧版·上限优先后的灰色关闭态；只切换规则，当前预算仍是 500K／128K／80%。验收结束已恢复原生 1M／384K／80% 并保持新版，见下方<a href="#双模式功能实机验收2026-12-29本机真实窗口">验收记录</a>和<a href="docs/assets/output-rule-restored.png">恢复重载实拍</a>。</sub></p>
 
 ## 改了什么
 
@@ -26,6 +26,10 @@
 - 当前值等于某个挡位值时该挡位选中；其他手动值显示「自定义」并给右侧箭头强调色，不另存「模式」，也不记上次点击。档位只是把配套合法整数提交给主机，实际预算仍保存在 DSH 原生模型配置。
 - 原生最大窗口可能不是整千。未改动的原生最大值仍显示为「最大」选中；重复点击已选中的挡位不会写入较小的对齐值。自动化用例验证原生窗口 `1,008,576` 在最大挡下保持不动，先降到 504,000 再选最大，精确恢复 `1,008,576`，并清掉自动产生的恢复历史。
 - 打开菜单、切换模型、保存失败后的回读和只读 `read` 不写配置；只有点击不同挡位或真正调整滑块才写。保存期间挡位按钮禁用，避免同一路由的旧滑块定时器覆盖刚点击的挡位。
+
+<p align="center"><img src="docs/assets/gear-selected-style.png" width="420" alt="2026-12-30 选中态修正实拍：最大为蓝字、浅蓝底、无蓝色描边；下方 High 选中态使用同一组主题色"></p>
+
+<p align="center"><sub><b>选中态修正后的真实窗口（2026-12-30）</b>：当前原生 1M／384K／80%、推理 High。选中的「最大」只保留蓝字与浅蓝底，与下方选中的 High 使用同一组主题色；不再给选中挡位染蓝色描边。键盘焦点环仍只在键盘操作时出现。</sub></p>
 
 ### 三挡与最大输出配套联动：可切换的新旧规则
 
@@ -66,7 +70,7 @@
 
 <p><img src="docs/assets/numeric-badge-500k.png" alt="2026-12-27 旧规则构建实拍：AxonHub、DeepSeek V4.1 Flash、High、纯数字 500K 徽标和下箭头" width="790"></p>
 
-<p align="center"><sub>底栏实拍取自 2026-12-27 的旧规则构建，保留作历史记录；纯数字徽标布局沿用至最终构建，最终版见上方两图及<a href="docs/assets/output-rule-proportional-light.png">轻量实拍</a>。</sub></p>
+<p align="center"><sub>底栏实拍取自 2026-12-27 的旧规则构建，保留作历史记录；纯数字徽标布局沿用至最终交付，新版实拍见上方两图及<a href="docs/assets/output-rule-proportional-light.png">轻量实拍</a>。</sub></p>
 
 ### 箭头内：预算微调
 
@@ -99,7 +103,7 @@
 
 - 主机将挡位、上下文、输出、压缩提交及模式偏好写入按顺序排队；读请求不入写队列，也不写存储。挡位在同一事务内先读实时路由、预算和当前模式，再提交原生字段、处理自身恢复记录及自动记忆。降低输出时先降输出合法、再降窗口；升挡时先升窗口、再升输出；最大挡需要恢复时走原生恢复路径。模式偏好自身只写独立设置域，不改原生预算。
 - 原生字段写入前就登记补偿。任一步失败或返回错误但实际已落盘，都逆序检查、恢复原生值、恢复或删除精确的恢复记录与旧记忆。普通失败不保留半套预算，主机报 `DeepSeek Harness could not apply the context gear. No budget change was kept.`（界面加本地化的失败前缀）；若连补偿也不完整，会记录警告并明确提示 `Reload the model settings.`，而不是伪称已完全回滚。
-- **活动生成保护**：点击挡位时，如果当前会话的 agent 仍为 `running`，取当前响应冻结的 `requestHeader.config.maxTokens`。当其大于目标窗口时，在任何写入之前以 409 拒绝。2026-12-27 旧规则构建的实机生成中冻结预留 384K，点轻量 250K 被拒绝且存储时间戳、内容均未变；均衡目标 500K ≥ 384K 则允许，升挡和恢复到最大始终不受该条件阻挡。界面上的「运行中／正在调用工具」不等于必然拒绝，是否命中取决于当时的冻结请求值；2026-12-29 最终构建的轻量真实成功写入见下节。空闲后可以正常点更小挡。
+- **活动生成保护**：点击挡位时，如果当前会话的 agent 仍为 `running`，取当前响应冻结的 `requestHeader.config.maxTokens`。当其大于目标窗口时，在任何写入之前以 409 拒绝。2026-12-27 旧规则构建的实机生成中冻结预留 384K，点轻量 250K 被拒绝且存储时间戳、内容均未变；均衡目标 500K ≥ 384K 则允许，升挡和恢复到最大始终不受该条件阻挡。界面上的「运行中／正在调用工具」不等于必然拒绝，是否命中取决于当时的冻结请求值；2026-12-29 双模式功能验收构建的轻量真实成功写入见下节。空闲后可以正常点更小挡。
 - 这是保存入口的**写前检查与补偿，不是覆盖整个异步生命周期的容量锁**。DSH 原生在每一步冻结输出预留；状态检查是最佳努力，不能承诺与 DSH 切换/维护状态并发时绝对无竞态。该保护针对挡位提交，手动微调仍走原生滑块校验；若遇到并发异常或补偿不完整，按界面提示等待/停止当前响应后重试或重新加载，不要反复强制写低窗口。已针对问题机理加固，但不声称修改了 DSH 主程序或彻底消除了主程序自身的所有竞态。
 
 ## 构建、测试与安装
@@ -114,17 +118,19 @@ node --test --test-isolation=none
 - 纯挡位/预算推导在 [context-gears.js](modules/composer-sliders/context-gears.js)，含两套输出规则、可重选挡位判定与精确恢复边界；主机事务在 [index.js](modules/composer-sliders/index.js)；二级页开关及保存调度在 [client.js](modules/composer-sliders/client.js)。`gear-budget.test.js` 以真实域/原生编辑桩及可注入的落盘后错误覆盖两模式、偏好持久/只写偏好/失败回滚、重开恢复、手动优先、显式预留、活动冻结预留、非整千输出与原值与补偿。当前自动化共 **136 项**，其中 `context-gears.test.js` **14 项**、`gear-budget.test.js` **19 项**；没有浏览器 DOM 自动化组件测试，界面表现以真实窗口验收记录为准。
 - 本机只在当前 DSH NEXT 桌面运行时实际加载；清单兼容声明仍沿用上游 `>=0.3.0-0 <0.4.0`，不声称已逐个测试历史版本。移动目录后需重新本地安装；不要另起替代服务器或启动 npm 发布流程。
 
-## 最终构建实际验收（2026-12-29，本机真实窗口）
+## 双模式功能实机验收（2026-12-29，本机真实窗口）
 
-- **最终构建与自动化**：最终源码经 `node bundle.mjs` 生成 `dist/host.js` 808,084 字节（SHA-256 `483b39592e01a6b695bbbffb35876af975a3e46a0f3bd63d4877e628e32ff386`）和 `dist/client.js` 226,991 字节（SHA-256 `05f4b0984727d1ad400991202f78498496174c1f4e48ba194bab33f1ca0e4b93`）；最终全套 **136 项通过、0 失败、0 跳过**（纯挡位规则 14、预算事务 19）。经 DSH 插件管理器真实停用再启用本包（两次均 `application: applied`）加载最终产物，下面的窗口、截图和存储均来自该构建。界面只裁剪本机窗口真实截图，没有调色、缩放或重绘；编辑/发布仍是本地私有 `1.8.2-local.1`。
+- **功能验收构建与自动化**：功能验收源码经 `node bundle.mjs` 生成 `dist/host.js` 808,084 字节（SHA-256 `483b39592e01a6b695bbbffb35876af975a3e46a0f3bd63d4877e628e32ff386`）和当时的 `dist/client.js` 226,991 字节（SHA-256 `05f4b0984727d1ad400991202f78498496174c1f4e48ba194bab33f1ca0e4b93`）；该轮全套 **136 项通过、0 失败、0 跳过**（纯挡位规则 14、预算事务 19）。经 DSH 插件管理器真实停用再启用本包（两次均 `application: applied`）加载当时产物，下面的功能窗口、截图和存储均来自该构建。其后仅修订挡位选中态 CSS 并重建，当前交付的客户端哈希见本节末尾的样式修订记录。界面只裁剪本机窗口真实截图，没有调色、缩放或重绘；编辑/发布仍是本地私有 `1.8.2-local.1`。
 - **新版默认态与实拍**：新成品界面默认显示主题蓝的「新版 · 按比例 ON」，均衡成功写入实际窗口 **500K／输出 128K／压缩 80%**，底栏回读 **500K**。磁盘自动记忆为 `{ceiling:384000, applied:128000, baselineGenerated:true}`，偏好中原生自动 baseline 的输出 `lastApplied:128000`。实拍 [output-rule-proportional.png](docs/assets/output-rule-proportional.png)。
 - **切到旧版只写偏好**：在已保存的均衡 500K／128K／80% 上点击二级页开关，界面先显示「保存中」且控件禁用，完成后为灰色「旧版 · 上限优先 OFF」及对应公式说明，预算读数完全不变。读盘见独立域 `dsh_smoother_gears_output_pairing` v1 的 `preference.default` 首次写为 `legacy`；原生偏好和自动记忆文件修改时间仍为切换前，内容仍是窗口 500K／输出 128K、`applied:128000`。实拍 [output-rule-legacy.png](docs/assets/output-rule-legacy.png)。
 - **旧版下重选已选均衡会向上调配套输出**：返回一级菜单，均衡仍选中；再次点击它后实际保存输出 **256K**，窗口保持 500K、压缩保持 80%。微调回读为旧版灰 OFF **500K／256K／80%**；存储的自动记忆变为 `{ceiling:384000, applied:256000, baselineGenerated:true}`，原生自动 baseline 输出 `lastApplied:256000`，`pairing` 仍为 `legacy`。这验证了重提交不只是「再降一次」：同一已选挡位也可按另一套规则把输出升到目标。
 - **旧版偏好经真实重载保留**：在 500K／256K／80% 状态停用再启用本包，均 `application: applied`。重开后底栏仍为 **500K**，一级菜单仍选均衡，进入二级页仍是灰色旧版 OFF **500K／256K／80%**，不是回到默认新版。
 - **切回新版只改规则，重选才重算**：再打开开关，确认完成后主题蓝 ON、示例切换为新版；此时二级页三个读数仍是 **500K／256K／80%**，并未冒充已变 128K。读盘确认 `pairing` 改为 `proportional`，而自动记忆与原生偏好仍是切换前的 `applied:256000`（两文件时间戳未变）。随后回一级菜单再次点击已选均衡，主机才按新版向下提交：自动记忆为 `{ceiling:384000, applied:128000, baselineGenerated:true}`、原生输出 baseline `lastApplied:128000`、窗口仍 500K／压缩仍 80%，`pairing` 保持 `proportional`。
 - **新版轻量实机成功**：保持新版，点击「轻量」后真实保存为 **250K 窗口／64K 输出／80% 压缩**，一级菜单轻量选中，右侧上下文读数与底栏均回读 **250K**。自动记忆此时为 `{ceiling:384000, applied:64000, baselineGenerated:true}`；偏好新增该路由输出与上下文的自动 baseline，分别为 `lastApplied:64000` 和 `lastApplied:250000`，原生原值记录仍保留上限 384K／1M，推理 `high` 保留。实拍 [output-rule-proportional-light.png](docs/assets/output-rule-proportional-light.png)。点击时界面仍显示正在运行／调用工具，本次主机确实接受并落盘；不能仅凭运行中标签推断 409 条件，真正冻结预留大于目标窗口的拒绝由自动化覆盖。
-- **恢复原生并最终重载**：一级菜单点击「最大」后，三挡中最大选中，标题、右侧读数与底栏均回读 **1M**；进入二级页为蓝色新版 ON **1M／384K／80%**，自动恢复图标消失。读盘确认 `dsh_smoother_gears_gear_memory.output` 为 `{}`，偏好 `baseline` 只剩既有的 `["AxonHub","hy4-flash"]` 手动记录（`533000／lastApplied 266000／restoreFromBase:false`），本轮自动生成的窗口与输出恢复记录均已释放；effort `high`、fast `{}`、team `default:false` 保留。随后再次真实停用→启用最终构建（均 `applied`），重开后仍是原生 **1M／384K／80%**，二级页蓝色新版 ON，`pairing` 保持 `proportional`；最终截图由这次重载后的真实窗口取得：[output-rule-restored.png](docs/assets/output-rule-restored.png)。验收结束插件为启用状态。
-- **边界如实说明**：本轮在最终构建上真实操作并核对了读取/保存中间禁用态、两模式切换与偏好持久、已选挡位在两种规则下的重算、轻量成功下降、最大恢复及插件重载；没有对整个桌面进程退出重开、强制落盘异常后的界面回滚、空闲时手动拖动输出/上下文、或 600K 等其它模型逐个做鼠标回归，这些路径分别由自动化事务/重开测试覆盖或不冒称实机通过。历史旧规则实拍 [context-gears.png](docs/assets/context-gears.png)、[budget-fine-tune.png](docs/assets/budget-fine-tune.png)、[guard-running.png](docs/assets/guard-running.png) 保留在下方记录，不作为最终版开关截图。
+- **恢复原生并最终重载**：一级菜单点击「最大」后，三挡中最大选中，标题、右侧读数与底栏均回读 **1M**；进入二级页为蓝色新版 ON **1M／384K／80%**，自动恢复图标消失。读盘确认 `dsh_smoother_gears_gear_memory.output` 为 `{}`，偏好 `baseline` 只剩既有的 `["AxonHub","hy4-flash"]` 手动记录（`533000／lastApplied 266000／restoreFromBase:false`），本轮自动生成的窗口与输出恢复记录均已释放；effort `high`、fast `{}`、team `default:false` 保留。随后再次真实停用→启用功能验收构建（均 `applied`），重开后仍是原生 **1M／384K／80%**，二级页蓝色新版 ON，`pairing` 保持 `proportional`；恢复截图由这次重载后的真实窗口取得：[output-rule-restored.png](docs/assets/output-rule-restored.png)。验收结束插件为启用状态。
+- **边界如实说明**：本轮在功能验收构建上真实操作并核对了读取/保存中间禁用态、两模式切换与偏好持久、已选挡位在两种规则下的重算、轻量成功下降、最大恢复及插件重载；没有对整个桌面进程退出重开、强制落盘异常后的界面回滚、空闲时手动拖动输出/上下文、或 600K 等其它模型逐个做鼠标回归，这些路径分别由自动化事务/重开测试覆盖或不冒称实机通过。历史旧规则实拍 [context-gears.png](docs/assets/context-gears.png)、[budget-fine-tune.png](docs/assets/budget-fine-tune.png)、[guard-running.png](docs/assets/guard-running.png) 保留在下方记录，不作为最终版开关截图。
+
+- **选中态样式修订（2026-12-30）**：修正选中挡位额外带蓝色描边的问题。[client.js](modules/composer-sliders/client.js) 只删除选中态（含选中 hover）的强调边框混色与已无必要的层叠定位，保留蓝字、浅蓝底和数值继承文字颜色，使选中声明与推理等级使用相同的 `business-primary／business-tertiary` 主题色；未选中挡位、分段控件中性边框、尺寸、字号和箭头均未改。重新运行 `node bundle.mjs` 后当前交付的 `dist/host.js` 仍为 808,084 字节／`483b39592e01a6b695bbbffb35876af975a3e46a0f3bd63d4877e628e32ff386`，`dist/client.js` 为 **226,844 字节**／SHA-256 **`4e41626331c2bdfde7461be25bf1b0ff890e6ec4f525a693a6d6d0f1f19457a5`**；全套自动化再次 **136 项通过、0 失败、0 跳过**。经插件管理器真实停用→启用新产物（两次均 `application: applied`），打开当前真实窗口确认模型仍为 DeepSeek V4.1 Flash 1214、High、原生 1M：选中的「最大」为蓝字、浅蓝底，已无主题蓝强调边；实测选中底色的 RGB `(228,237,253)` 与主文字 RGB `(65,118,230)` 均与下方 High 选中态一致，悬停已选「最大」时仍保持该底色且无蓝边。界面只读，不改预算或偏好；最终存储仍是原生 1M／384K／80%、自动记忆 `output:{}`、`pairing=proportional` 且原有 high／fast／team 与手动 baseline 保留。实拍 [gear-selected-style.png](docs/assets/gear-selected-style.png) 为这次重载后 `2242×1368` 原始窗口的无调色、无缩放裁剪 `(1155,894,1637,1258)` → `482×364 RGB`（原图 SHA-256 `5de189ee8bba51bc729b4e1f298d3a467b5b6d25406d7feeae2dfb8c799bb408`）。已入库的四张规则开关实拍属于二级页，不含挡位按钮，继续有效；本次是 CSS 呈现修正，不重复声称重新做了预算事务的实机写入验收。
 
 ## 历史实际验收（2026-12-27，旧规则构建）
 
@@ -138,4 +144,4 @@ node --test --test-isolation=none
 
 ## 许可与出处
 
-本分支沿用上游 **GPL-3.0-only**；许可证全文见 [LICENSE](LICENSE)，图标及其他第三方声明见 [NOTICE](NOTICE) 与 [modules/chat-image-editor/NOTICE](modules/chat-image-editor/NOTICE)。上游版本历史保留在 [CHANGELOG.md](CHANGELOG.md) 下方，本分支改动记在最上方。README 中所有界面图均为本机真实窗口的无重绘裁剪：2026-12-29 的四张来自最终构建，2026-12-27 的五张保留为旧规则构建的历史证据，未使用上游旧版界面截图或示意图。
+本分支沿用上游 **GPL-3.0-only**；许可证全文见 [LICENSE](LICENSE)，图标及其他第三方声明见 [NOTICE](NOTICE) 与 [modules/chat-image-editor/NOTICE](modules/chat-image-editor/NOTICE)。上游版本历史保留在 [CHANGELOG.md](CHANGELOG.md) 下方，本分支改动记在最上方。README 中所有界面图均为本机真实窗口的无重绘裁剪：2026-12-29 的四张来自双模式功能验收构建，2026-12-30 的 `gear-selected-style.png` 来自选中态 CSS 修正后重新构建、重载的真实窗口，2026-12-27 的五张保留为旧规则构建的历史证据；未使用上游旧版界面截图或示意图。
