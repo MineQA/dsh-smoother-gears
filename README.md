@@ -1,8 +1,14 @@
-# dsh-smoother-gears
+# @onesnowmen/dsh-smoother-gears
 
-本地改版的 smoother-dsh：把模型设置里的「总上下文窗口」做成随模型自身最大窗口自适应、并与**最大输出预留**配套事务提交的三挡；底栏只显示实际预算的纯数字徽标，旁边仍可进入「预算微调」。模型列表、推理等级、团队协作、图片编辑和输入框高度仍是原版功能。
+独立改版的 smoother-dsh：把模型设置里的「总上下文窗口」做成随模型自身最大窗口自适应、并与**最大输出预留**配套事务提交的三挡；底栏只显示实际预算的纯数字徽标，旁边仍可进入「预算微调」。模型列表、推理等级、团队协作、图片编辑和输入框高度仍是原版功能。
 
-> 这是基于上游 [smoother-dsh](https://github.com/KillIsLeakedLove/smoother-dsh) **v1.8.2** 源码的独立本地分支，当前仍是未正式发布的 `1.8.2-local.1`（`private: true`）。源码归档在 MineQA 的私有 GitHub 仓库 [dsh-smoother-gears](https://github.com/MineQA/dsh-smoother-gears)，没有发布到 npm；包名、挂载标识、接口和存储域均独立，也不覆盖原版插件。
+> 这是基于上游 [smoother-dsh](https://github.com/KillIsLeakedLove/smoother-dsh) **v1.8.2** 源码的独立分支。首个公开稳定版 **1.8.3** 以 GPL-3.0-only 发布到 npm，包名为 `@onesnowmen/dsh-smoother-gears`；源码、问题反馈与发布标签见 [MineQA/dsh-smoother-gears](https://github.com/MineQA/dsh-smoother-gears)。包名独立，不覆盖原版插件；挂载标识、接口和存储域继续使用 `dsh-smoother-gears`。
+
+## 在线安装
+
+通过 DSH 的插件管理器从 npm 安装 `@onesnowmen/dsh-smoother-gears@1.8.3`。包内已包含运行所需的预构建 Host/Client 文件和 GPL 对应源码，安装不需要构建步骤或额外运行时依赖。本版本仅在 DSH `0.3.0-rc.3` 上实测，不声称其他版本已逐一验证。
+
+设备上的原生上下文、输出上限、压缩比例与偏好属于用户数据；发布包不会在安装或升级时重置它们。若从以前未公开的本地目录链接迁来，请先停用并移除旧本地条目，再安装 scoped 包，避免同一挂载 id 被加载两次；插件自己的存储域不会因换包名而改名。
 
 <p align="center">
   <img src="docs/assets/output-rule-proportional.png" width="340" alt="2026-12-29 双模式功能验收实机：新版按比例蓝色开启，均衡实际窗口 500K、最大输出 128K、压缩比例 80%，底栏 500K">
@@ -87,8 +93,8 @@
 
 | 项目 | 本分支 |
 | --- | --- |
-| 目录、包名、挂载 id | `dsh-smoother-gears` |
-| 版本 | `1.8.2-local.1`（`private: true`，本地未发布） |
+| npm 包名、挂载 id | `@onesnowmen/dsh-smoother-gears`、`dsh-smoother-gears` |
+| 公开版本 | `1.8.3`（GPL-3.0-only；历史 `1.8.2-local.1` 从未作为 npm 包发布） |
 | 主机 API | `/api/dsh-smoother-gears` |
 | 客户端命名空间 | `dsh-smoother-gears-model`、`dsh-smoother-gears-resize`、`dsh-smoother-gears-image` |
 | 独立存储域 | `dsh_smoother_gears_preferences` v2（`compatibleVersions: [1]`）、`dsh_smoother_gears_favorites` v1、**`dsh_smoother_gears_gear_memory` v1**、**`dsh_smoother_gears_output_pairing` v1** |
@@ -96,8 +102,8 @@
 - 自动配套记忆位于自己的 `dsh_smoother_gears_gear_memory` 域、表 `output`；每路由的键是 `JSON.stringify([provider, model])`，值是 `{ ceiling, applied, baselineGenerated }`：`ceiling` 是用户原上限，`applied` 是本插件上次实际设置的原生输出，`baselineGenerated: true` 表示恢复记录由自动配套创建。它是 DSH 原生模型预算的辅助说明，不把挡位名、推理等级或团队偏好混进来。
 - 例：新版点均衡后该域的表保存 `["AxonHub","deepseek-v4-flash"] → {ceiling:384000, applied:128000, baselineGenerated:true}`；旧版对应 `applied:256000`，两者用相同结构。原生输出上限和上下文是另外配置；恢复信息另由本插件自己的 `dsh_smoother_gears_preferences` `baseline` 表记录原生 journal。没有读取或迁移原版插件的私有存储，也不改主程序的推理记忆。
 - 小挡规则开关单独保存在 `dsh_smoother_gears_output_pairing` v1 的 `preference` 表，键 `default`，值为 `proportional` 或 `legacy`。DSH 的存储单元不允许向既有 v2 单元追加表，所以它是本插件自己的第四个独立域，而不是写进现有偏好或原生预算；缺失时按 `proportional`。偏好写入失败不改模式、不触碰原生预算；切换模式本身只写这一条全局偏好，不清自动记忆、不移动 baseline、不写原生字段。
-- 本任务没有修改上游源码、也没有读取或迁移原版 `@ddraveller/smoother-dsh` 的私有存储。核对当前 desktop profile 后，依赖与锁文件只含本地 `dsh-smoother-gears`，`node_modules/@ddraveller` 为空，说明**本机现在没有可直接启用的原版包副本**；回退前需先重新安装并启用上游，再停用或移除本地包，不要把“原版仍在、只是停用”当成当前事实。
-- 本分支首次使用从自己的空存储开始；当前 desktop profile 以目录链接方式加载本目录。正式安装、发布或替换原版不属于本次工作。
+- 本分支没有修改上游源码、也没有读取或迁移原版 `@ddraveller/smoother-dsh` 的私有存储；它从自己的独立存储域开始。不要为迁移而读取原版私有存储，原版与本插件可以各自使用自己的数据。
+- `@onesnowmen/dsh-smoother-gears@1.8.3` 是第一个可公开安装的 npm 版本。维护者本机可以保留目录链接做开发，但那不是公开用户的安装方式；公开安装来自 npm 归档中的预构建 `dist/`。
 
 ## 写入顺序、失败保护与边界
 
@@ -106,7 +112,7 @@
 - **活动生成保护**：点击挡位时，如果当前会话的 agent 仍为 `running`，取当前响应冻结的 `requestHeader.config.maxTokens`。当其大于目标窗口时，在任何写入之前以 409 拒绝。2026-12-27 旧规则构建的实机生成中冻结预留 384K，点轻量 250K 被拒绝且存储时间戳、内容均未变；均衡目标 500K ≥ 384K 则允许，升挡和恢复到最大始终不受该条件阻挡。界面上的「运行中／正在调用工具」不等于必然拒绝，是否命中取决于当时的冻结请求值；2026-12-29 双模式功能验收构建的轻量真实成功写入见下节。空闲后可以正常点更小挡。
 - 这是保存入口的**写前检查与补偿，不是覆盖整个异步生命周期的容量锁**。DSH 原生在每一步冻结输出预留；状态检查是最佳努力，不能承诺与 DSH 切换/维护状态并发时绝对无竞态。该保护针对挡位提交，手动微调仍走原生滑块校验；若遇到并发异常或补偿不完整，按界面提示等待/停止当前响应后重试或重新加载，不要反复强制写低窗口。已针对问题机理加固，但不声称修改了 DSH 主程序或彻底消除了主程序自身的所有竞态。
 
-## 构建、测试与安装
+## 构建、测试与维护
 
 ```sh
 node bundle.mjs
@@ -116,11 +122,12 @@ node --test --test-isolation=none
 - `bundle.mjs` 用 esbuild 生成交付的 [dist/client.js](dist/client.js) 与 [dist/host.js](dist/host.js)；`node_modules` 只是开发依赖，不是运行交付内容。
 - Windows 下 Node 默认多进程测试隔离可能受权限限制，所以用 `--test-isolation=none`；两个 npm script 已是这套命令。本地运行环境若未把 Node 放上 PATH，可用本机 runtime 的绝对路径调用同一命令。
 - 纯挡位/预算推导在 [context-gears.js](modules/composer-sliders/context-gears.js)，含两套输出规则、可重选挡位判定与精确恢复边界；主机事务在 [index.js](modules/composer-sliders/index.js)；二级页开关及保存调度在 [client.js](modules/composer-sliders/client.js)。`gear-budget.test.js` 以真实域/原生编辑桩及可注入的落盘后错误覆盖两模式、偏好持久/只写偏好/失败回滚、重开恢复、手动优先、显式预留、活动冻结预留、非整千输出与原值与补偿。当前自动化共 **136 项**，其中 `context-gears.test.js` **14 项**、`gear-budget.test.js` **19 项**；没有浏览器 DOM 自动化组件测试，界面表现以真实窗口验收记录为准。
-- 本机只在当前 DSH NEXT 桌面运行时实际加载；清单兼容声明仍沿用上游 `>=0.3.0-0 <0.4.0`，不声称已逐个测试历史版本。移动目录后需重新本地安装；不要另起替代服务器或启动 npm 发布流程。
+- 清单兼容声明沿用上游 `>=0.3.0-0 <0.4.0`，但当前只在 DSH NEXT `0.3.0-rc.3` 上实测，不声称已逐个测试历史版本或未来版本。
+- 公开用户无需构建。维护者从公开标签 `v1.8.3` 获取对应源码，安装锁文件中的开发依赖后运行上述命令；npm 归档同时携带 `dist/`、构建脚本与模块源码，方便核对和履行 GPL 源码提供义务。修改源码后必须重建并提交最终 `dist/`，再发布新的补丁版本；不要覆盖已发布版本。
 
 ## 双模式功能实机验收（2026-12-29，本机真实窗口）
 
-- **功能验收构建与自动化**：功能验收源码经 `node bundle.mjs` 生成 `dist/host.js` 808,084 字节（SHA-256 `483b39592e01a6b695bbbffb35876af975a3e46a0f3bd63d4877e628e32ff386`）和当时的 `dist/client.js` 226,991 字节（SHA-256 `05f4b0984727d1ad400991202f78498496174c1f4e48ba194bab33f1ca0e4b93`）；该轮全套 **136 项通过、0 失败、0 跳过**（纯挡位规则 14、预算事务 19）。经 DSH 插件管理器真实停用再启用本包（两次均 `application: applied`）加载当时产物，下面的功能窗口、截图和存储均来自该构建。其后仅修订挡位选中态 CSS 并重建，当前交付的客户端哈希见本节末尾的样式修订记录。界面只裁剪本机窗口真实截图，没有调色、缩放或重绘；编辑/发布仍是本地私有 `1.8.2-local.1`。
+- **功能验收构建与自动化**：功能验收源码经 `node bundle.mjs` 生成 `dist/host.js` 808,084 字节（SHA-256 `483b39592e01a6b695bbbffb35876af975a3e46a0f3bd63d4877e628e32ff386`）和当时的 `dist/client.js` 226,991 字节（SHA-256 `05f4b0984727d1ad400991202f78498496174c1f4e48ba194bab33f1ca0e4b93`）；该轮全套 **136 项通过、0 失败、0 跳过**（纯挡位规则 14、预算事务 19）。经 DSH 插件管理器真实停用再启用本包（两次均 `application: applied`）加载当时产物，下面的功能窗口、截图和存储均来自该构建。其后仅修订挡位选中态 CSS 并重建，当前交付的客户端哈希见本节末尾的样式修订记录。界面只裁剪本机窗口真实截图，没有调色、缩放或重绘；这些是 `1.8.2-local.1` 开发构建的历史验收证据，不冒充 `1.8.3` 发布后重新进行的实机验收。
 - **新版默认态与实拍**：新成品界面默认显示主题蓝的「新版 · 按比例 ON」，均衡成功写入实际窗口 **500K／输出 128K／压缩 80%**，底栏回读 **500K**。磁盘自动记忆为 `{ceiling:384000, applied:128000, baselineGenerated:true}`，偏好中原生自动 baseline 的输出 `lastApplied:128000`。实拍 [output-rule-proportional.png](docs/assets/output-rule-proportional.png)。
 - **切到旧版只写偏好**：在已保存的均衡 500K／128K／80% 上点击二级页开关，界面先显示「保存中」且控件禁用，完成后为灰色「旧版 · 上限优先 OFF」及对应公式说明，预算读数完全不变。读盘见独立域 `dsh_smoother_gears_output_pairing` v1 的 `preference.default` 首次写为 `legacy`；原生偏好和自动记忆文件修改时间仍为切换前，内容仍是窗口 500K／输出 128K、`applied:128000`。实拍 [output-rule-legacy.png](docs/assets/output-rule-legacy.png)。
 - **旧版下重选已选均衡会向上调配套输出**：返回一级菜单，均衡仍选中；再次点击它后实际保存输出 **256K**，窗口保持 500K、压缩保持 80%。微调回读为旧版灰 OFF **500K／256K／80%**；存储的自动记忆变为 `{ceiling:384000, applied:256000, baselineGenerated:true}`，原生自动 baseline 输出 `lastApplied:256000`，`pairing` 仍为 `legacy`。这验证了重提交不只是「再降一次」：同一已选挡位也可按另一套规则把输出升到目标。
@@ -144,4 +151,4 @@ node --test --test-isolation=none
 
 ## 许可与出处
 
-本分支沿用上游 **GPL-3.0-only**；许可证全文见 [LICENSE](LICENSE)，图标及其他第三方声明见 [NOTICE](NOTICE) 与 [modules/chat-image-editor/NOTICE](modules/chat-image-editor/NOTICE)。上游版本历史保留在 [CHANGELOG.md](CHANGELOG.md) 下方，本分支改动记在最上方。README 中所有界面图均为本机真实窗口的无重绘裁剪：2026-12-29 的四张来自双模式功能验收构建，2026-12-30 的 `gear-selected-style.png` 来自选中态 CSS 修正后重新构建、重载的真实窗口，2026-12-27 的五张保留为旧规则构建的历史证据；未使用上游旧版界面截图或示意图。
+本分支沿用上游 **GPL-3.0-only**；许可证全文见 [LICENSE](LICENSE)，图标及其他第三方声明见 [NOTICE](NOTICE) 与 [modules/chat-image-editor/NOTICE](modules/chat-image-editor/NOTICE)。公开 npm 包 `@onesnowmen/dsh-smoother-gears@1.8.3` 同时携带预构建产物、构建脚本与模块源码；对应源码标签为 [v1.8.3](https://github.com/MineQA/dsh-smoother-gears/tree/v1.8.3)。上游版本历史保留在 [CHANGELOG.md](CHANGELOG.md) 下方，本分支改动记在最上方。README 中所有界面图均为本机真实窗口的无重绘裁剪：2026-12-29 的四张来自双模式功能验收构建，2026-12-30 的 `gear-selected-style.png` 来自选中态 CSS 修正后重新构建、重载的真实窗口，2026-12-27 的五张保留为旧规则构建的历史证据；未使用上游旧版界面截图或示意图。

@@ -1,12 +1,12 @@
-# dsh-smoother-gears 本地维护说明
+# @onesnowmen/dsh-smoother-gears 维护说明
 
-本目录是独立的本地 DSH 插件 `dsh-smoother-gears`，基于上游 `@ddraveller/smoother-dsh` v1.8.2 源码改版，**不是上游仓库，也不是 DSH 主程序源码**。修改前先读 [README.md](README.md) 的界面、预算事务与数据边界；用户需求优先。
+本目录是独立的 DSH 插件 `@onesnowmen/dsh-smoother-gears`，基于上游 `@ddraveller/smoother-dsh` v1.8.2 源码改版，**不是上游仓库，也不是 DSH 主程序源码**。修改前先读 [README.md](README.md) 的界面、预算事务与数据边界；用户需求优先。
 
 ## 边界
 
-- 保持包名、挂载 id、客户端命名空间、API 路径和存储域独立；不要改回上游名字，也不要读取原版插件的私有存储来做迁移。
-- 当前本地版本固定为 `1.8.2-local.1`、`private: true`，尚未正式发布。不要在未获要求时升版、发布、恢复上游 Trusted Publishing 流程或安装发布包。
-- `LICENSE`、`NOTICE` 和 [CHANGELOG.md](CHANGELOG.md) 的上游历史保留；本分支记录加在同版本顶部并注明本地未发布。已按用户明确要求初始化 Git 并归档到 MineQA 的私有 GitHub 仓库；不要擅自强推、改写公开历史、创建发布标签或覆盖原版安装目录。`node_modules/` 不入库，`dist/`、源码、文档和 `docs/assets` 截图是有意跟踪的交付内容。
+- 保持运行时挂载 id `dsh-smoother-gears`、客户端命名空间、API 路径和存储域独立；npm 包身份是 `@onesnowmen/dsh-smoother-gears`，不要改回上游名字，也不要读取原版插件的私有存储来做迁移。
+- 首个公开稳定版为 `1.8.3`，GPL-3.0-only，公开发布到 npm；后续发布须由用户明确要求，使用新的补丁 SemVer，不覆盖已发布版本，不恢复上游 Trusted Publishing，也不改回原版包名。公开源码在 MineQA 的公开 GitHub 仓库，标签为 `v1.8.3`。
+- `LICENSE`、`NOTICE` 和 [CHANGELOG.md](CHANGELOG.md) 的上游历史保留；本分支的新发布记录加在最上方，旧的 `1.8.2-local.1` 条目保留为未发布历史。不要擅自强推、改写已公开历史、移动或删除公开标签或覆盖原版安装目录。`node_modules/` 不入库，`dist/`、源码、文档和 `docs/assets` 截图是有意跟踪的交付内容。
 - 实际上下文、输出和压缩值仍由 DSH 原生配置保存。三挡只提交配套整数；不要把挡位名存成模式，不要改 DSH 主体或推理/团队记忆。可持久化的只是“选择哪套配套算法”的全局偏好。
 
 ## 当前实现地图
@@ -40,4 +40,10 @@
 - 本机 Node：`C:\Users\OneSnowmen\.dsh\dsh-runtimes\dsh-next-primary-runtime\dependencies\node\bin\node.exe`。最终构建 `dist/host.js` 808,084 字节 / SHA-256 `483b39592e01a6b695bbbffb35876af975a3e46a0f3bd63d4877e628e32ff386`，`dist/client.js` 226,844 字节 / SHA-256 `4e41626331c2bdfde7461be25bf1b0ff890e6ec4f525a693a6d6d0f1f19457a5`。最终产物（含 2026-12-30 选中态 CSS 修订后的重建）已真实停用再启用本包，两次 `application: applied`；全套自动化仍 136 通过。2026-12-29 双模式功能验收时的旧客户端为 226,991 字节 / SHA-256 `05f4b0984727d1ad400991202f78498496174c1f4e48ba194bab33f1ca0e4b93`，两者仅差选中挡位 CSS；改源码后须重新构建并更新这里。
 - 存储：`dsh_smoother_gears_gear_memory.json`（自动记忆）、`dsh_smoother_gears_preferences.json`（effort/team/baseline）、`dsh_smoother_gears_output_pairing.json`（模式偏好，首次切换时创建）。**2026-12-29 最终验收并再次重载后**：自动记忆 `output:{}`；原生偏好 `baseline` 只保留既有 `["AxonHub","hy4-flash"]` 手动记录（max 533000 / lastApplied 266000 / restoreFromBase:false），`effort` 的 `deepseek-v4-flash` 为 `high`，`fast:{}`，`team.default:false`；`output_pairing.preference.default:"proportional"`。这些都是用户状态，不可清掉或替用户改成 legacy。
 - 已知限制：活动生成保护是写前检查与补偿，不是全生命周期锁，运行中标签不必然命中拒绝。2026-12-27 旧规则构建的历史验收含原生恢复及实拍 guard 拒绝。2026-12-29 双模式功能验收构建已真实完成：新版默认→旧版只写偏好且原生/记忆时间戳不变→旧版下重选均衡输出升至256K→重载仍旧版且500K/256K→切回新版不改256K→新版重选均衡降至128K→新版轻量成功写入250K/64K→最大恢复1M/384K并清自动记忆→再次重载仍新版与原生预算。2026-12-30 CSS 修订后的最终构建再次重载并实机核对原生1M／High下的选中样式：最大蓝字浅蓝底（实测底色 RGB `(228,237,253)` 与 High 一致）且无蓝色描边，悬停选中项保持底色，仅读界面未写预算或偏好。未在最终构建上实机回归的部分：整个桌面进程退出重开、强制落盘异常后的界面回滚、空闲时手动拖动、600K 等其它模型界面；自动化已覆盖事务/重开/补偿，不冒称这些做过最终版鼠标验收。README 对应记录为事实来源。
-- GitHub：`origin` 为 `git@github.com:MineQA/dsh-smoother-gears.git`，私有仓库、默认分支 `main`。本地 `core.sshCommand` 复用 `E:/dshTemp/dsh-axonhub-trace-headers/.git/github-deploy/` 的账户级密钥与固定 `known_hosts`；私钥在仓库外，绝不写入共享文档或提交。不要强推历史。
+- GitHub：`origin` 为 `git@github.com:MineQA/dsh-smoother-gears.git`，公开仓库、默认分支 `main`。发布标签 `v1.8.3` 指向公开源码；部署认证只留在仓库外，绝不写入共享文档、包或提交。不要强推历史。
+
+## 发布与验收
+
+- 发布物只从干净的公开标签对应工作树制作。先运行构建与全套测试，再用真实 npm/pnpm 打包工具生成归档；检查实际文件清单包含预构建 `dist/`、模块源码、入口、`bundle.mjs`、锁文件、LICENSE、NOTICE 及原有资产，且不含 `.git`、`node_modules`、临时日志或凭据。
+- npm 包名为 `@onesnowmen/dsh-smoother-gears`，scoped 包必须公开访问，首个稳定版为 `1.8.3`。发布前确认 npm 身份、2FA、名称可用性及公开标签；发布后核对 registry 元数据与匿名下载。不要把本地打包成功当作已经上线。
+- 本机曾以目录链接开发；在线切换后应核对 profile 的来源为 registry 而不是 `link:`。若继续从工作区开发，改动不会自动进入公开用户所用的 registry 副本。用户预算和偏好只读验收，不因发包重置或写入。
