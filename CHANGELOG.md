@@ -4,6 +4,11 @@
 
 ## 1.8.5 — 2026-12-31（DSH 0.4 兼容维护）
 
+### 发布
+
+- 由 GitHub Actions 的 npm Trusted Publishing（OIDC）发布；标签 `v1.8.5` 指向修复可复现构建与归档闸门后的提交 `718fbd938c3e472797d14b3a3e9a4c81b11e1bb4`，运行 [52804364984](https://github.com/MineQA/dsh-smoother-gears/actions/runs/52804364984) 的 Verify 与经 `MineQA` 在 `npm-release` 环境批准后的 Publish 均成功。registry 发布时间 `2026-12-30T17:43:04.004Z`，`latest=1.8.5`，发布者 `GitHub Actions <npm-oidc-no-reply@github.com>`。
+- npm 匿名下载归档 890,715 字节、61 个文件，SHA-256 `fca026ae8d3d65378c776fe085aa01f6b880b2ad7b5d8e73bd06dcc5c75098f3`，SHA-1 `63680975ef9e94e556d30fed321e406f00f65139` 和 SHA-512 integrity 均与 registry 一致；publish 与 SLSA provenance v1 attestations 均存在，workflow 指向 `MineQA/dsh-smoother-gears/.github/workflows/publish.yml` 的 `refs/tags/v1.8.5`。desktop 已由受支持插件管理器切到 registry 1.8.5，安装文件与归档逐文件一致，真实 DSH 0.4.0-rc.1 窗口复核通过；用户存储未变。
+
 ### 兼容与迁移
 
 - 将 `engines.dsh` 从 `>=0.3.0-0 <0.4.0` 调整为 **`>=0.4.0-rc.1 <0.5.0-0`**，以实际运行并验收的 DSH 0.4.0-rc.1 为下限；不声称兼容已停止适配的 0.3 或尚未验证的 0.5。0.3 用户保留 1.8.4。
