@@ -31,13 +31,13 @@
 
 ## 本机预览
 
-- 当前 desktop profile 以目录链接方式**只依赖本目录**；核对时 `package.json`、锁文件均无 `@ddraveller/smoother-dsh`，`node_modules/@ddraveller` 为空，整份 `.dsh` 数据目录也没有上游包副本。回退前先重新安装并启用上游，再停用或移除本地包。本任务不修改上游源码或原版数据。
+- 2026-12-30 切到在线发布后，desktop profile **不再链接本目录**：依赖为 registry 的 `@onesnowmen/dsh-smoother-gears@1.8.3`，Host 行 active。本目录是公开源码与后续开发源；这里的改动不会热更新已安装的 registry 副本。若选择本地开发链接，先明确移除 registry 版本并重新链接，完成后再切回。公开源码、依赖与锁文件仍独立于上游 `@ddraveller/smoother-dsh`，不要读取原版私有数据或安装其副本。
 - 只清理确认属于本任务的临时物；不要删除 `node_modules`、`dist`、正式截图资产、真实用户存储或原版数据。
 
 ## 最终本地状态（维护速查）
 
-- 稳定源与安装：`E:\dshTemp\dsh-smoother-gears`；desktop profile 的 `dsh-smoother-gears` 是指向该目录的目录链接。改动源码后必须重新构建，并通过插件管理器停用/启用本包重载（不是重启整个 DSH）。
-- 本机 Node：`C:\Users\OneSnowmen\.dsh\dsh-runtimes\dsh-next-primary-runtime\dependencies\node\bin\node.exe`。最终构建 `dist/host.js` 808,084 字节 / SHA-256 `483b39592e01a6b695bbbffb35876af975a3e46a0f3bd63d4877e628e32ff386`，`dist/client.js` 226,844 字节 / SHA-256 `4e41626331c2bdfde7461be25bf1b0ff890e6ec4f525a693a6d6d0f1f19457a5`。最终产物（含 2026-12-30 选中态 CSS 修订后的重建）已真实停用再启用本包，两次 `application: applied`；全套自动化仍 136 通过。2026-12-29 双模式功能验收时的旧客户端为 226,991 字节 / SHA-256 `05f4b0984727d1ad400991202f78498496174c1f4e48ba194bab33f1ca0e4b93`，两者仅差选中挡位 CSS；改源码后须重新构建并更新这里。
+- 稳定源码：`E:\dshTemp\dsh-smoother-gears`（公开 `main` 与标签 `v1.8.3`）。desktop profile 已于 2026-12-30 从目录链接切到 registry 的 `@onesnowmen/dsh-smoother-gears@1.8.3`；插件管理器记录 Host 行 active。工作区 `node_modules` 只用于开发构建；更新在线副本须发布补丁版本并在线更新，或明确执行本地重新链接流程。
+- 本机 Node：`C:\Users\OneSnowmen\.dsh\dsh-runtimes\dsh-next-primary-runtime\dependencies\node\bin\node.exe`。历史开发构建（`1.8.2-local.1`，未发布）的 `dist/host.js` 808,084 字节 / SHA-256 `483b39592e01a6b695bbbffb35876af975a3e46a0f3bd63d4877e628e32ff386`，`dist/client.js` 226,844 字节 / SHA-256 `4e41626331c2bdfde7461be25bf1b0ff890e6ec4f525a693a6d6d0f1f19457a5`。最终产物（含 2026-12-30 选中态 CSS 修订后的重建）已真实停用再启用本包，两次 `application: applied`；全套自动化仍 136 通过。2026-12-29 双模式功能验收时的旧客户端为 226,991 字节 / SHA-256 `05f4b0984727d1ad400991202f78498496174c1f4e48ba194bab33f1ca0e4b93`，两者仅差选中挡位 CSS；改源码后须重新构建并更新这里。**公开 `1.8.3` 构建**：`dist/host.js` 805,329 字节 / SHA-256 `974ee6cab63b6e1cea0db2ee0c15a3f987f75d05c6227db52264bc4be84cfef3`，`dist/client.js` 225,160 字节 / SHA-256 `5792d99fa0ab3e9646e075ec06d462d7c74d900d9e2d069cfc4b59dc59d1a01f`；Host 可执行代码与历史构建去除生成路径注释后相同，Client 仅嵌入包名改为 scoped 并相应调整注释，逻辑未变。
 - 存储：`dsh_smoother_gears_gear_memory.json`（自动记忆）、`dsh_smoother_gears_preferences.json`（effort/team/baseline）、`dsh_smoother_gears_output_pairing.json`（模式偏好，首次切换时创建）。**2026-12-29 最终验收并再次重载后**：自动记忆 `output:{}`；原生偏好 `baseline` 只保留既有 `["AxonHub","hy4-flash"]` 手动记录（max 533000 / lastApplied 266000 / restoreFromBase:false），`effort` 的 `deepseek-v4-flash` 为 `high`，`fast:{}`，`team.default:false`；`output_pairing.preference.default:"proportional"`。这些都是用户状态，不可清掉或替用户改成 legacy。
 - 已知限制：活动生成保护是写前检查与补偿，不是全生命周期锁，运行中标签不必然命中拒绝。2026-12-27 旧规则构建的历史验收含原生恢复及实拍 guard 拒绝。2026-12-29 双模式功能验收构建已真实完成：新版默认→旧版只写偏好且原生/记忆时间戳不变→旧版下重选均衡输出升至256K→重载仍旧版且500K/256K→切回新版不改256K→新版重选均衡降至128K→新版轻量成功写入250K/64K→最大恢复1M/384K并清自动记忆→再次重载仍新版与原生预算。2026-12-30 CSS 修订后的最终构建再次重载并实机核对原生1M／High下的选中样式：最大蓝字浅蓝底（实测底色 RGB `(228,237,253)` 与 High 一致）且无蓝色描边，悬停选中项保持底色，仅读界面未写预算或偏好。未在最终构建上实机回归的部分：整个桌面进程退出重开、强制落盘异常后的界面回滚、空闲时手动拖动、600K 等其它模型界面；自动化已覆盖事务/重开/补偿，不冒称这些做过最终版鼠标验收。README 对应记录为事实来源。
 - GitHub：`origin` 为 `git@github.com:MineQA/dsh-smoother-gears.git`，公开仓库、默认分支 `main`。发布标签 `v1.8.3` 指向公开源码；部署认证只留在仓库外，绝不写入共享文档、包或提交。不要强推历史。
@@ -46,4 +46,5 @@
 
 - 发布物只从干净的公开标签对应工作树制作。先运行构建与全套测试，再用真实 npm/pnpm 打包工具生成归档；检查实际文件清单包含预构建 `dist/`、模块源码、入口、`bundle.mjs`、锁文件、LICENSE、NOTICE 及原有资产，且不含 `.git`、`node_modules`、临时日志或凭据。
 - npm 包名为 `@onesnowmen/dsh-smoother-gears`，scoped 包必须公开访问，首个稳定版为 `1.8.3`。发布前确认 npm 身份、2FA、名称可用性及公开标签；发布后核对 registry 元数据与匿名下载。不要把本地打包成功当作已经上线。
-- 本机曾以目录链接开发；在线切换后应核对 profile 的来源为 registry 而不是 `link:`。若继续从工作区开发，改动不会自动进入公开用户所用的 registry 副本。用户预算和偏好只读验收，不因发包重置或写入。
+- **2026-12-30 实际发布与切换记录**：`onesnowmen` 交互认证并完成 2FA 后发布 `@onesnowmen/dsh-smoother-gears@1.8.3`。registry 匿名读取 200，`latest=1.8.3`，GPL-3.0-only，发布时间 `2026-12-30T07:59:50.260Z`；公开 tarball 匿名下载 790,715 字节，与本地产物逐字节相同，SHA-256 `9496d67690d21304625d15a93af4ea855ee5a7d0f72137e82511eaaad5ee742c`，SHA-512 integrity 与 registry 相符。npm 新包暂存过程中 registry 自动出现内部 `0.0.0-stage` 占位版本，稳定 `latest` 指向正式 `1.8.3`，不要删除或覆盖该占位或已发布版本。
+- 干净隔离 DSH profile `online-smoke` 通过真实 `dsh plugin --profile online-smoke add @onesnowmen/dsh-smoother-gears@1.8.3` 从 registry 安装成功，依赖记录为精确版本 `1.8.3` 而非 `link:`，`--dump-config` 解析为 scoped 包；安装副本 `dist/host.js`、`dist/client.js`、`build.lock.json` 哈希与发布归档一致。本机 desktop 随后由插件管理器移除旧目录链接包并安装此 registry 版本，`application: applied`，`list_plugins` 显示 `@onesnowmen/dsh-smoother-gears` enabled 且 `fiberPhase: active`。切换前后三个用户存储文件 SHA-256 均不变，未重新写入预算或偏好。
