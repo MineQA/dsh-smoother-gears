@@ -10,7 +10,10 @@ const editable = (overrides = {}) => ({
 });
 const values = result => result.gears.map(gear => gear.value);
 const keys = result => result.gears.map(gear => gear.key);
-const policy = Object.freeze({ auto: true, ratio: 0.8, headroom: 65_536, retainRatio: 0.16 });
+const policy = Object.freeze({
+  auto: true, ratio: 0.9, headroom: 32_768, retainTail: false, retainRatio: 0.16,
+  maxTokens: 65_536, minSummaryTokens: 16_384, externalSummary: false,
+});
 
 test('gears are fixed percentages of the model maximum, independent of output reserve', () => {
   assert.deepEqual(idealContextGears(1_000_000).map(gear => [gear.key, gear.value, gear.ratio]), [
@@ -71,19 +74,26 @@ test('unavailable or non-editable models never invent gears', () => {
   }
 });
 
-test('the feasible output boundary follows the real budget policies', () => {
-  assert.equal(maxFeasibleOutput(250_000, { active: policy, next: policy }), 171_000);
-  assert.equal(maxFeasibleOutput(300_000, { active: policy, next: policy }), 221_000);
-  assert.equal(maxFeasibleOutput(150_000, { active: policy, next: policy }), 71_000);
-  assert.equal(maxFeasibleOutput(500_000, { active: policy, next: policy }), 421_000);
-  assert.equal(fitsBudget(250_000, 171_000, policy), true);
-  assert.equal(fitsBudget(250_000, 172_000, policy), false);
-  assert.equal(maxFeasibleOutput(60_000, { active: policy, next: policy }), null);
-  assert.equal(maxFeasibleOutput(250_000, { active: policy, next: { ...policy, auto: false } }), 171_000);
+test('the feasible output boundary follows native 0.4 summary feasibility instead of deducting output from pressure', () => {
+  assert.equal(maxFeasibleOutput(250_000, { active: policy, next: policy }), 249_000);
+  assert.equal(maxFeasibleOutput(300_000, { active: policy, next: policy }), 299_000);
+  assert.equal(maxFeasibleOutput(150_000, { active: policy, next: policy }), 149_000);
+  assert.equal(maxFeasibleOutput(500_000, { active: policy, next: policy }), 499_000);
+  assert.equal(fitsBudget(250_000, 249_000, policy), true);
+  assert.equal(fitsBudget(250_000, 250_000, policy), false);
+  assert.equal(fitsBudget(250_000, 300_000, policy), false);
+  assert.equal(maxFeasibleOutput(60_000, { active: policy, next: policy }), 59_000);
+  assert.equal(maxFeasibleOutput(250_000, { active: policy, next: { ...policy, auto: false } }), 249_000);
   const off = { ...policy, auto: false };
   assert.equal(maxFeasibleOutput(250_000, { active: off, next: off }), 249_000);
-  // A session-level explicit reservation cannot be lowered by changing the model setting.
-  assert.equal(maxFeasibleOutput(250_000, { active: policy, next: policy, explicit: 172_000 }), null);
+  // Pressure no longer deducts any reservation in default quote mode, but an
+  // explicit reservation larger than the window is still not a usable budget.
+  assert.equal(maxFeasibleOutput(250_000, { active: policy, next: policy, explicit: 172_000 }), 249_000);
+  assert.equal(maxFeasibleOutput(250_000, { active: policy, next: policy, explicit: 300_000 }), null);
+  // A native policy that cannot make room for its summary rejects every candidate.
+  assert.equal(maxFeasibleOutput(250_000, { active: { ...policy, minSummaryTokens: 65_536 }, next: policy }), null);
+  // Unknown native shape is fail-closed rather than treated as no compaction.
+  assert.equal(maxFeasibleOutput(250_000, { active: { auto: true, invalid: true }, next: policy }), null);
 });
 
 test('legacy mode keeps the largest usable preset under the original cap', () => {

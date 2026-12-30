@@ -38,33 +38,33 @@ module.exports = __toCommonJS(client_entry_exports);
 var import_react3 = require("react");
 var import_react_dom = require("react-dom");
 
-// node_modules/lucide-react/dist/esm/createLucideIcon.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/createLucideIcon.js
 var import_react2 = require("react");
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/shared/src/utils/mergeClasses.js
 var mergeClasses = (...classes) => classes.filter((className, index, array) => {
   return Boolean(className) && className.trim() !== "" && array.indexOf(className) === index;
 }).join(" ").trim();
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.js
 var toKebabCase = (string) => string.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/shared/src/utils/toCamelCase.js
 var toCamelCase = (string) => string.replace(
   /^([A-Z])|[\s-_]+(\w)/g,
   (match, p1, p2) => p2 ? p2.toUpperCase() : p1.toLowerCase()
 );
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/shared/src/utils/toPascalCase.js
 var toPascalCase = (string) => {
   const camelCase = toCamelCase(string);
   return camelCase.charAt(0).toUpperCase() + camelCase.slice(1);
 };
 
-// node_modules/lucide-react/dist/esm/Icon.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/Icon.js
 var import_react = require("react");
 
-// node_modules/lucide-react/dist/esm/defaultAttributes.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/defaultAttributes.js
 var defaultAttributes = {
   xmlns: "http://www.w3.org/2000/svg",
   width: 24,
@@ -77,7 +77,7 @@ var defaultAttributes = {
   strokeLinejoin: "round"
 };
 
-// node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/shared/src/utils/hasA11yProp.js
 var hasA11yProp = (props) => {
   for (const prop in props) {
     if (prop.startsWith("aria-") || prop === "role" || prop === "title") {
@@ -87,7 +87,7 @@ var hasA11yProp = (props) => {
   return false;
 };
 
-// node_modules/lucide-react/dist/esm/Icon.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/Icon.js
 var Icon = (0, import_react.forwardRef)(
   ({
     color = "currentColor",
@@ -118,7 +118,7 @@ var Icon = (0, import_react.forwardRef)(
   )
 );
 
-// node_modules/lucide-react/dist/esm/createLucideIcon.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/createLucideIcon.js
 var createLucideIcon = (iconName, iconNode) => {
   const Component = (0, import_react2.forwardRef)(
     ({ className, ...props }, ref) => (0, import_react2.createElement)(Icon, {
@@ -136,48 +136,48 @@ var createLucideIcon = (iconName, iconNode) => {
   return Component;
 };
 
-// node_modules/lucide-react/dist/esm/icons/arrow-up-right.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/arrow-up-right.js
 var __iconNode = [
   ["path", { d: "M7 7h10v10", key: "1tivn9" }],
   ["path", { d: "M7 17 17 7", key: "1vkiza" }]
 ];
 var ArrowUpRight = createLucideIcon("arrow-up-right", __iconNode);
 
-// node_modules/lucide-react/dist/esm/icons/check.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/check.js
 var __iconNode2 = [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]];
 var Check = createLucideIcon("check", __iconNode2);
 
-// node_modules/lucide-react/dist/esm/icons/chevron-down.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/chevron-down.js
 var __iconNode3 = [["path", { d: "m6 9 6 6 6-6", key: "qrunsl" }]];
 var ChevronDown = createLucideIcon("chevron-down", __iconNode3);
 
-// node_modules/lucide-react/dist/esm/icons/chevron-left.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/chevron-left.js
 var __iconNode4 = [["path", { d: "m15 18-6-6 6-6", key: "1wnfg3" }]];
 var ChevronLeft = createLucideIcon("chevron-left", __iconNode4);
 
-// node_modules/lucide-react/dist/esm/icons/chevron-right.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/chevron-right.js
 var __iconNode5 = [["path", { d: "m9 18 6-6-6-6", key: "mthhwq" }]];
 var ChevronRight = createLucideIcon("chevron-right", __iconNode5);
 
-// node_modules/lucide-react/dist/esm/icons/circle.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/circle.js
 var __iconNode6 = [["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }]];
 var Circle = createLucideIcon("circle", __iconNode6);
 
-// node_modules/lucide-react/dist/esm/icons/copy.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/copy.js
 var __iconNode7 = [
   ["rect", { width: "14", height: "14", x: "8", y: "8", rx: "2", ry: "2", key: "17jyea" }],
   ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]
 ];
 var Copy = createLucideIcon("copy", __iconNode7);
 
-// node_modules/lucide-react/dist/esm/icons/crop.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/crop.js
 var __iconNode8 = [
   ["path", { d: "M6 2v14a2 2 0 0 0 2 2h14", key: "ron5a4" }],
   ["path", { d: "M18 22V8a2 2 0 0 0-2-2H2", key: "7s9ehn" }]
 ];
 var Crop = createLucideIcon("crop", __iconNode8);
 
-// node_modules/lucide-react/dist/esm/icons/file-text.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/file-text.js
 var __iconNode9 = [
   [
     "path",
@@ -193,7 +193,7 @@ var __iconNode9 = [
 ];
 var FileText = createLucideIcon("file-text", __iconNode9);
 
-// node_modules/lucide-react/dist/esm/icons/grip-horizontal.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/grip-horizontal.js
 var __iconNode10 = [
   ["circle", { cx: "12", cy: "9", r: "1", key: "124mty" }],
   ["circle", { cx: "19", cy: "9", r: "1", key: "1ruzo2" }],
@@ -204,7 +204,7 @@ var __iconNode10 = [
 ];
 var GripHorizontal = createLucideIcon("grip-horizontal", __iconNode10);
 
-// node_modules/lucide-react/dist/esm/icons/hand.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/hand.js
 var __iconNode11 = [
   ["path", { d: "M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2", key: "1fvzgz" }],
   ["path", { d: "M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2", key: "1kc0my" }],
@@ -219,7 +219,7 @@ var __iconNode11 = [
 ];
 var Hand = createLucideIcon("hand", __iconNode11);
 
-// node_modules/lucide-react/dist/esm/icons/image.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/image.js
 var __iconNode12 = [
   ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", ry: "2", key: "1m3agn" }],
   ["circle", { cx: "9", cy: "9", r: "2", key: "af1f0g" }],
@@ -227,7 +227,7 @@ var __iconNode12 = [
 ];
 var Image2 = createLucideIcon("image", __iconNode12);
 
-// node_modules/lucide-react/dist/esm/icons/message-square-plus.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/message-square-plus.js
 var __iconNode13 = [
   [
     "path",
@@ -241,11 +241,11 @@ var __iconNode13 = [
 ];
 var MessageSquarePlus = createLucideIcon("message-square-plus", __iconNode13);
 
-// node_modules/lucide-react/dist/esm/icons/minus.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/minus.js
 var __iconNode14 = [["path", { d: "M5 12h14", key: "1ays0h" }]];
 var Minus = createLucideIcon("minus", __iconNode14);
 
-// node_modules/lucide-react/dist/esm/icons/pencil.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/pencil.js
 var __iconNode15 = [
   [
     "path",
@@ -258,14 +258,14 @@ var __iconNode15 = [
 ];
 var Pencil = createLucideIcon("pencil", __iconNode15);
 
-// node_modules/lucide-react/dist/esm/icons/plus.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/plus.js
 var __iconNode16 = [
   ["path", { d: "M5 12h14", key: "1ays0h" }],
   ["path", { d: "M12 5v14", key: "s699le" }]
 ];
 var Plus = createLucideIcon("plus", __iconNode16);
 
-// node_modules/lucide-react/dist/esm/icons/refresh-cw.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/refresh-cw.js
 var __iconNode17 = [
   ["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", key: "v9h5vc" }],
   ["path", { d: "M21 3v5h-5", key: "1q7to0" }],
@@ -274,31 +274,31 @@ var __iconNode17 = [
 ];
 var RefreshCw = createLucideIcon("refresh-cw", __iconNode17);
 
-// node_modules/lucide-react/dist/esm/icons/rotate-ccw.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/rotate-ccw.js
 var __iconNode18 = [
   ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", key: "1357e3" }],
   ["path", { d: "M3 3v5h5", key: "1xhq8a" }]
 ];
 var RotateCcw = createLucideIcon("rotate-ccw", __iconNode18);
 
-// node_modules/lucide-react/dist/esm/icons/slash.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/slash.js
 var __iconNode19 = [["path", { d: "M22 2 2 22", key: "y4kqgn" }]];
 var Slash = createLucideIcon("slash", __iconNode19);
 
-// node_modules/lucide-react/dist/esm/icons/square.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/square.js
 var __iconNode20 = [
   ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", key: "afitv7" }]
 ];
 var Square = createLucideIcon("square", __iconNode20);
 
-// node_modules/lucide-react/dist/esm/icons/undo-2.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/undo-2.js
 var __iconNode21 = [
   ["path", { d: "M9 14 4 9l5-5", key: "102s5s" }],
   ["path", { d: "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11", key: "f3b9sd" }]
 ];
 var Undo2 = createLucideIcon("undo-2", __iconNode21);
 
-// node_modules/lucide-react/dist/esm/icons/x.js
+// node_modules/.pnpm/lucide-react@0.577.0_react@19.3.1/node_modules/lucide-react/dist/esm/icons/x.js
 var __iconNode22 = [
   ["path", { d: "M18 6 6 18", key: "1bl5f8" }],
   ["path", { d: "m6 6 12 12", key: "d8bk6v" }]
@@ -342,12 +342,29 @@ function matchesQuery(value, query) {
 // modules/composer-sliders/compaction-threshold.js
 var isRatio = (value) => Number.isFinite(value) && value > 0 && value <= 1;
 var isTokens = (value) => Number.isInteger(value) && value >= 0;
+var isPositiveTokens = (value) => Number.isInteger(value) && value > 0;
+var SUMMARY_MARGIN_TOKENS = 32768;
+function fittedOutputCap(maxTokens, window2, inputTokens) {
+  const room = window2 - inputTokens;
+  return Math.min(maxTokens, Math.floor(room - Math.min(SUMMARY_MARGIN_TOKENS, room / 4)));
+}
 function pressureThreshold(window2, output, policy) {
-  if (!isTokens(window2) || !isTokens(output) || policy?.auto !== true || !isRatio(policy.ratio) || !isTokens(policy.headroom) || policy.retainRatio === void 0 === (policy.retainTokens === void 0)) return null;
-  const budget = window2 - output;
-  const threshold = Math.floor(Math.min(window2 * policy.ratio, budget - policy.headroom));
-  const retained = policy.retainRatio === void 0 ? policy.retainTokens : isRatio(policy.retainRatio) && policy.retainRatio < policy.ratio ? Math.floor(budget * policy.retainRatio) : null;
-  return isTokens(retained) && retained < threshold ? threshold : null;
+  if (!isPositiveTokens(window2) || !isTokens(output) || policy?.auto !== true || !isRatio(policy.ratio) || !isTokens(policy.headroom) || typeof policy.retainTail !== "boolean" || policy.retainRatio === void 0 === (policy.retainTokens === void 0) || policy.retainRatio !== void 0 && !isRatio(policy.retainRatio) || policy.retainTokens !== void 0 && !isTokens(policy.retainTokens) || !isPositiveTokens(policy.maxTokens) || !isPositiveTokens(policy.minSummaryTokens) || policy.minSummaryTokens > policy.maxTokens || typeof policy.externalSummary !== "boolean") return null;
+  const pressureBudget = window2 - policy.headroom;
+  if (pressureBudget <= 0) return null;
+  const threshold = Math.floor(Math.min(window2 * policy.ratio, pressureBudget));
+  if (!policy.externalSummary && fittedOutputCap(policy.maxTokens, window2, threshold) < policy.minSummaryTokens) return null;
+  if (policy.retainTail) {
+    let retained;
+    if (policy.retainTokens !== void 0) retained = policy.retainTokens;
+    else {
+      const messageBudget = window2 - output;
+      if (messageBudget <= 0) return null;
+      retained = Math.floor(messageBudget * policy.retainRatio);
+    }
+    if (retained >= threshold) return null;
+  }
+  return threshold;
 }
 
 // modules/composer-sliders/context-gears.js
@@ -448,10 +465,8 @@ var messages = {
     legacyExample: "For example, 384K \u2192 Balanced 256K, Light 128K.",
     modeScope: "Applies only to gears you choose next. The current budget is not changed automatically.",
     contextHelp: "The total window includes input and reserved output.",
-    formulaRule: "Threshold = floor(min(window \xD7 ratio, window \u2212 reserved output \u2212 headroom)).",
-    formula: "floor(min({window} \xD7 {ratio}, {window} \u2212 {output} \u2212 {headroom})) = {result}",
-    nextHelp: "Changing the compaction ratio does not change the ratio in this session.",
-    gatedHelp: "Another plugin turned native auto-compaction off, so this ratio is stored but not used; it applies once native compaction runs again.",
+    formulaRule: "Threshold = floor(min(window \xD7 ratio, window \u2212 headroom)).",
+    formula: "floor(min({window} \xD7 {ratio}, {window} \u2212 {headroom})) = {result}",
     estimate: "Estimated compaction trigger",
     activeSession: "Current session",
     nextSession: "New sessions",
@@ -515,10 +530,8 @@ var messages = {
     legacyExample: "\u4F8B\u5982 384K \u2192 \u5747\u8861 256K\u3001\u8F7B\u91CF 128K\u3002",
     modeScope: "\u4EC5\u5F71\u54CD\u4E4B\u540E\u70B9\u9009\u7684\u6321\u4F4D\uFF0C\u4E0D\u81EA\u52A8\u6539\u5199\u5F53\u524D\u9884\u7B97\u3002",
     contextHelp: "\u603B\u4E0A\u4E0B\u6587\u7A97\u53E3\u5305\u542B\u8F93\u5165\u548C\u9884\u7559\u8F93\u51FA\u3002",
-    formulaRule: "\u9608\u503C = \u5411\u4E0B\u53D6\u6574\uFF08min(\u603B\u7A97\u53E3 \xD7 \u538B\u7F29\u6BD4\u4F8B, \u603B\u7A97\u53E3 \u2212 \u9884\u7559\u8F93\u51FA \u2212 \u5B89\u5168\u4F59\u91CF)\uFF09\u3002",
-    formula: "\u230Amin({window} \xD7 {ratio}, {window} \u2212 {output} \u2212 {headroom})\u230B = {result}",
-    nextHelp: "\u8C03\u6574\u538B\u7F29\u6BD4\u4F8B\u4E0D\u4F1A\u6539\u53D8\u5F53\u524D\u4F1A\u8BDD\u6B63\u5728\u4F7F\u7528\u7684\u6BD4\u4F8B\u3002",
-    gatedHelp: "\u81EA\u52A8\u538B\u7F29\u5F53\u524D\u5DF2\u5173\u95ED\uFF1B\u6BD4\u4F8B\u4F1A\u88AB\u4FDD\u5B58\uFF0C\u5F85\u81EA\u52A8\u538B\u7F29\u91CD\u65B0\u542F\u7528\u540E\u751F\u6548\u3002",
+    formulaRule: "\u9608\u503C = \u5411\u4E0B\u53D6\u6574\uFF08min(\u603B\u7A97\u53E3 \xD7 \u538B\u7F29\u6BD4\u4F8B, \u603B\u7A97\u53E3 \u2212 \u5B89\u5168\u4F59\u91CF)\uFF09\u3002",
+    formula: "\u230Amin({window} \xD7 {ratio}, {window} \u2212 {headroom})\u230B = {result}",
     estimate: "\u9884\u8BA1\u538B\u7F29\u89E6\u53D1\u70B9",
     activeSession: "\u5F53\u524D\u4F1A\u8BDD",
     nextSession: "\u65B0\u4F1A\u8BDD",
@@ -1295,8 +1308,6 @@ function BudgetControls({
   const proposed = (field2, current) => changedEntry(field2)?.value ?? current ?? null;
   const window2 = proposed("context", context?.current);
   const maxTokens = proposed("output", output?.current);
-  const ratio = proposed("threshold", compaction?.next?.ratio);
-  const ratioDisplay = ratio ?? compaction?.active?.ratio ?? null;
   const number = new Intl.NumberFormat();
   const percent = new Intl.NumberFormat(void 0, { style: "percent", maximumFractionDigits: 2 });
   const tokens = (count) => t("tokens", { count: number.format(count) });
@@ -1338,21 +1349,20 @@ function BudgetControls({
     }
   });
   const active = compaction?.active;
-  const next = compaction?.next && { ...compaction.next, ratio };
+  const next = compaction?.next;
   const futureOutput = maxTokens ?? (output?.current === null && context?.current != null ? 0 : null);
   const effectiveOutput = output?.hasSessionOverride ? output.effective : changedEntry("output")?.value !== void 0 && changedEntry("output").value !== null ? futureOutput : output?.effective === void 0 ? futureOutput : output.effective;
   const gated = active?.auto === false;
   const currentThreshold = pressureThreshold(window2, effectiveOutput, active);
   const nextThreshold = pressureThreshold(window2, futureOutput, next);
-  const showNext = next && (Boolean(changedEntry("threshold")) || active?.ratio !== next.ratio || active?.auto !== next.auto || currentThreshold !== nextThreshold);
-  const summary = (label, policy, reservation, threshold) => (0, import_react3.createElement)(
+  const showNext = next && (active?.ratio !== next.ratio || active?.auto !== next.auto || active?.headroom !== next.headroom || currentThreshold !== nextThreshold);
+  const summary = (label, policy, threshold) => (0, import_react3.createElement)(
     "span",
     { className: "lcsl-help-case" },
     (0, import_react3.createElement)("strong", { className: "lcsl-help-line" }, t(label)),
     threshold !== null ? (0, import_react3.createElement)("span", { className: "lcsl-help-line lcsl-help-formula" }, t("formula", {
       window: number.format(window2),
       ratio: percent.format(policy.ratio),
-      output: number.format(reservation),
       headroom: number.format(policy.headroom),
       result: tokens(threshold)
     })) : (0, import_react3.createElement)("span", { className: "lcsl-help-line" }, policy?.auto === false ? t("autoOff") : unavailable2),
@@ -1368,8 +1378,8 @@ function BudgetControls({
     (0, import_react3.createElement)("strong", { className: "lcsl-help-line lcsl-help-title" }, t("estimate")),
     (0, import_react3.createElement)("span", { className: "lcsl-help-line" }, t("contextHelp")),
     (0, import_react3.createElement)("span", { className: "lcsl-help-line lcsl-help-rule" }, t("formulaRule")),
-    summary("activeSession", active, effectiveOutput, currentThreshold),
-    showNext && summary(gated ? "afterResume" : "nextSession", next, futureOutput, nextThreshold)
+    summary("activeSession", active, currentThreshold),
+    showNext && summary(gated ? "afterResume" : "nextSession", next, nextThreshold)
   );
   if (view === "overview") return (0, import_react3.createElement)(ContextGearOverview, {
     id,
@@ -1406,15 +1416,7 @@ function BudgetControls({
       onToggle: onSetGearMode
     }),
     field("context", context, window2, displayTokens, tokens, hint(`${id}-context-label`, "context", contextHelp), void 0, t("tuneCaption")),
-    field("output", output, maxTokens, displayTokens, tokens),
-    field(
-      "threshold",
-      { current: compaction?.next?.ratio, stops: compaction?.choices ?? [], canEdit: true },
-      ratioDisplay,
-      percent.format,
-      percent.format,
-      hint(`${id}-threshold-note`, "threshold", t(gated ? "gatedHelp" : "nextHelp"))
-    )
+    field("output", output, maxTokens, displayTokens, tokens)
   );
 }
 function ReasoningControl({ id, t, reasoning, effective, locked, busy, saving, onCommit }) {

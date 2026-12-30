@@ -1,6 +1,6 @@
 {
   "name": "@onesnowmen/dsh-smoother-gears",
-  "version": "1.8.4",
+  "version": "1.8.5",
   "type": "module",
   "description": "Independent smoother-dsh variant with three adaptive context-window gears and selectable proportional or cap-first output pairing, persistent gear memory, a numeric composer badge, fine-tuning and model favorites, plus Agent Teams memory, composer resizing and unsent-image editing.",
   "license": "GPL-3.0-only",
@@ -8,7 +8,7 @@
   "repository": { "type": "git", "url": "git+https://github.com/MineQA/dsh-smoother-gears.git" },
   "homepage": "https://github.com/MineQA/dsh-smoother-gears#readme",
   "bugs": { "url": "https://github.com/MineQA/dsh-smoother-gears/issues" },
-  "engines": { "dsh": ">=0.3.0-0 <0.4.0" },
+  "engines": { "dsh": ">=0.4.0-rc.1 <0.5.0-0" },
   "exports": {
     ".": "./dist/host.js",
     "./client": "./dist/client.js",

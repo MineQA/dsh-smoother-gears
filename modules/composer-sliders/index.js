@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createContextWindow, ContextWindowError } from './context-window.js';
-import { readCompaction, setCompaction } from './compaction-policy.js';
+import { readCompaction } from './compaction-policy.js';
 import { fitsBudget } from './compaction-threshold.js';
 import { DEFAULT_OUTPUT_PAIRING, OUTPUT_PAIRING_MODES, idealContextGears, planGearChoice } from './context-gears.js';
 import { preferenceKey, registerNewSessionDefaults } from './preferences.js';
@@ -23,7 +23,6 @@ const requestSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('gear'), ...common, window: z.number().int().positive() }),
   z.object({ action: z.literal('context'), ...common, window: z.number().int().positive().nullable() }),
   z.object({ action: z.literal('output'), ...common, maxTokens: z.number().int().positive().nullable() }),
-  z.object({ action: z.literal('threshold'), ...common, ratio: z.number().gt(0).lte(1), expectedRatio: z.number().gt(0).lte(1) }),
   z.object({ action: z.literal('rememberEffort'), ...common, effort: identifier.nullable() }),
   z.object({ action: z.literal('rememberTeam'), sessionId: identifier, enabled: z.boolean() }),
   z.object({ action: z.literal('favorites') }),
@@ -109,11 +108,6 @@ export async function apply(ctx) {
       contextWindow.read(provider, model, usable), outputLimit.read(provider, model, usable),
     ]);
     const configuredOutput = output.current ?? (context.current !== null ? 0 : null);
-    const validRatio = policy => context.current !== null && configuredOutput !== null && fitsBudget(context.current, configuredOutput, policy);
-    if (input?.action === 'threshold') {
-      await setCompaction(ctx, agent, provider, model, input.ratio, input.expectedRatio, validRatio);
-      return readLimits(agent, provider, model);
-    }
     const remembered = automaticOutput(provider, model, output.current);
     const ceiling = remembered?.ceiling ?? output.current;
     const mode = readOutputPairing();
@@ -127,7 +121,7 @@ export async function apply(ctx) {
     }) : [];
     return { context, gears: gears.length ? gears : undefined, outputPairing: mode,
       output: { ...output, effective: explicit ?? configuredOutput, hasSessionOverride: explicit !== undefined },
-      compaction: { ...compaction, choices: compaction.choices.filter(ratio => validRatio({ ...compaction.next, ratio })) } };
+      compaction };
   };
 
   const applyGear = async (currentAgent, provider, model, window) => {
@@ -303,7 +297,7 @@ export async function apply(ctx) {
             return json(await applyGear(currentAgent, provider, model, input.window));
           });
         }
-        if (input.action === 'context' || input.action === 'output' || input.action === 'threshold') {
+        if (input.action === 'context' || input.action === 'output') {
           return await saveModel(async () => {
             const currentAgent = ctx.agents.get(input.sessionId);
             const live = currentAgent?.model.current();

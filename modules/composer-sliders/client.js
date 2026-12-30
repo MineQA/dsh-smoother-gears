@@ -27,10 +27,8 @@ const messages = {
     legacyExample: 'For example, 384K → Balanced 256K, Light 128K.',
     modeScope: 'Applies only to gears you choose next. The current budget is not changed automatically.',
     contextHelp: 'The total window includes input and reserved output.',
-    formulaRule: 'Threshold = floor(min(window × ratio, window − reserved output − headroom)).',
-    formula: 'floor(min({window} × {ratio}, {window} − {output} − {headroom})) = {result}',
-    nextHelp: 'Changing the compaction ratio does not change the ratio in this session.',
-    gatedHelp: 'Another plugin turned native auto-compaction off, so this ratio is stored but not used; it applies once native compaction runs again.',
+    formulaRule: 'Threshold = floor(min(window × ratio, window − headroom)).',
+    formula: 'floor(min({window} × {ratio}, {window} − {headroom})) = {result}',
     estimate: 'Estimated compaction trigger', activeSession: 'Current session', nextSession: 'New sessions',
     afterResume: 'Once native compaction resumes',
     activeEstimate: 'The current configuration triggers compaction at around {amount} of total input.',
@@ -61,10 +59,8 @@ const messages = {
     legacyExample: '例如 384K → 均衡 256K、轻量 128K。',
     modeScope: '仅影响之后点选的挡位，不自动改写当前预算。',
     contextHelp: '总上下文窗口包含输入和预留输出。',
-    formulaRule: '阈值 = 向下取整（min(总窗口 × 压缩比例, 总窗口 − 预留输出 − 安全余量)）。',
-    formula: '⌊min({window} × {ratio}, {window} − {output} − {headroom})⌋ = {result}',
-    nextHelp: '调整压缩比例不会改变当前会话正在使用的比例。',
-    gatedHelp: '自动压缩当前已关闭；比例会被保存，待自动压缩重新启用后生效。',
+    formulaRule: '阈值 = 向下取整（min(总窗口 × 压缩比例, 总窗口 − 安全余量)）。',
+    formula: '⌊min({window} × {ratio}, {window} − {headroom})⌋ = {result}',
     estimate: '预计压缩触发点', activeSession: '当前会话', nextSession: '新会话',
     afterResume: '自动压缩恢复后',
     activeEstimate: '当前配置在约 {amount} 总输入时触发压缩',
@@ -558,8 +554,6 @@ function BudgetControls({ id, t, data, status, pending, locked, busy, help, setH
   const proposed = (field, current) => changedEntry(field)?.value ?? current ?? null;
   const window = proposed('context', context?.current);
   const maxTokens = proposed('output', output?.current);
-  const ratio = proposed('threshold', compaction?.next?.ratio);
-  const ratioDisplay = ratio ?? compaction?.active?.ratio ?? null;
   const number = new Intl.NumberFormat();
   const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
   const tokens = count => t('tokens', { count: number.format(count) });
@@ -581,7 +575,7 @@ function BudgetControls({ id, t, data, status, pending, locked, busy, help, setH
     onCommit: value => { setPreview(null); onCommit(name, value); },
   });
   const active = compaction?.active;
-  const next = compaction?.next && { ...compaction.next, ratio };
+  const next = compaction?.next;
   const futureOutput = maxTokens ?? (output?.current === null && context?.current != null ? 0 : null);
   const effectiveOutput = output?.hasSessionOverride ? output.effective
     : changedEntry('output')?.value !== undefined && changedEntry('output').value !== null ? futureOutput
@@ -589,14 +583,14 @@ function BudgetControls({ id, t, data, status, pending, locked, busy, help, setH
   const gated = active?.auto === false;
   const currentThreshold = pressureThreshold(window, effectiveOutput, active);
   const nextThreshold = pressureThreshold(window, futureOutput, next);
-  const showNext = next && (Boolean(changedEntry('threshold')) || active?.ratio !== next.ratio
-    || active?.auto !== next.auto || currentThreshold !== nextThreshold);
-  const summary = (label, policy, reservation, threshold) => h('span', { className: 'lcsl-help-case' },
+  const showNext = next && (active?.ratio !== next.ratio || active?.auto !== next.auto
+    || active?.headroom !== next.headroom || currentThreshold !== nextThreshold);
+  const summary = (label, policy, threshold) => h('span', { className: 'lcsl-help-case' },
     h('strong', { className: 'lcsl-help-line' }, t(label)),
     threshold !== null
       ? h('span', { className: 'lcsl-help-line lcsl-help-formula' }, t('formula', {
-        window: number.format(window), ratio: percent.format(policy.ratio), output: number.format(reservation),
-        headroom: number.format(policy.headroom), result: tokens(threshold),
+        window: number.format(window), ratio: percent.format(policy.ratio), headroom: number.format(policy.headroom),
+        result: tokens(threshold),
       }))
       : h('span', { className: 'lcsl-help-line' }, policy?.auto === false ? t('autoOff') : unavailable),
     label === 'activeSession' && threshold !== null && h('span', { className: 'lcsl-help-line lcsl-help-title' },
@@ -605,8 +599,8 @@ function BudgetControls({ id, t, data, status, pending, locked, busy, help, setH
     h('strong', { className: 'lcsl-help-line lcsl-help-title' }, t('estimate')),
     h('span', { className: 'lcsl-help-line' }, t('contextHelp')),
     h('span', { className: 'lcsl-help-line lcsl-help-rule' }, t('formulaRule')),
-    summary('activeSession', active, effectiveOutput, currentThreshold),
-    showNext && summary(gated ? 'afterResume' : 'nextSession', next, futureOutput, nextThreshold));
+    summary('activeSession', active, currentThreshold),
+    showNext && summary(gated ? 'afterResume' : 'nextSession', next, nextThreshold));
 
   if (view === 'overview') return h(ContextGearOverview, {
     id, t, state: context ? {
@@ -624,9 +618,6 @@ function BudgetControls({ id, t, data, status, pending, locked, busy, help, setH
     }),
     field('context', context, window, displayTokens, tokens, hint(`${id}-context-label`, 'context', contextHelp), undefined, t('tuneCaption')),
     field('output', output, maxTokens, displayTokens, tokens),
-    field('threshold', { current: compaction?.next?.ratio, stops: compaction?.choices ?? [], canEdit: true },
-      ratioDisplay, percent.format, percent.format,
-      hint(`${id}-threshold-note`, 'threshold', t(gated ? 'gatedHelp' : 'nextHelp'))),
     );
 }
 

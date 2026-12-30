@@ -11,6 +11,17 @@ const GEAR = 'dsh_smoother_gears_gear_memory';
 const PAIRING = 'dsh_smoother_gears_output_pairing';
 const memoryKey = preferenceKey(PROVIDER, MODEL);
 const outputKey = JSON.stringify([PROVIDER, MODEL, 'output']);
+const BASIC = '@deepseek-ai/dsh-compaction-basic';
+const compactionEngine = (overrides = {}) => Object.freeze({
+  ctx: { fiber: { entry: { options: { name: BASIC } } } },
+  config: Object.freeze({
+    thresholdRatio: 0.9, headroomTokens: 32768, retainTail: false, retainRatio: 0.16,
+    quoteRatio: 0.16, quoteTokens: 32768, quoteBeforeSummary: false, includeFailedToolCalls: false,
+    summarizationProvider: '', summarizationModel: '', maxTokens: 65536, minSummaryTokens: 16384,
+    maxSummaryOmissions: 3, summaryToolResultLimits: { thresholdChars: 2048, headChars: 1536, tailChars: 448 },
+    maxPressureFailures: 3, maxOverflowRetries: 1, modelPolicies: [], auto: true, ...overrides,
+  }),
+});
 const standardConfig = () => ({
   providers: {
     [PROVIDER]: {
@@ -34,6 +45,7 @@ function nativeFixture(config = standardConfig(), defaultMaxTokens = 384000) {
     entry.options.config = structuredClone(next ?? {});
   }
   const ctx = {
+    get: name => name === 'compaction' ? compactionEngine() : undefined,
     llm: {
       listConfigurableProviders: () => [{ provider: PROVIDER, settingsNs: 'custom-owner', settingsPath: ['providers', PROVIDER], declared: true }],
       async resolveModelInfo(provider, id) {
@@ -146,6 +158,13 @@ test('paired gears lower output first, raise context first, survive a host reope
   assert.equal(initial.body.outputPairing, 'proportional', 'missing preference defaults to the new proportional rule');
   assert.equal(initial.body.context.current, 1000000);
   assert.equal(initial.body.output.current, 384000);
+  assert.deepEqual(initial.body.compaction, {
+    active: {
+      ratio: 0.9, headroom: 32768, auto: true, retainTail: false, retainRatio: 0.16,
+      maxTokens: 65536, minSummaryTokens: 16384, externalSummary: false,
+    },
+    next: null,
+  }, 'the live engine is resolved with DSH 0.4 defaults and no preset declaration is invented');
   assert.deepEqual(initial.body.gears, [
     { key: 'light', value: 250000, ratio: 0.25, reachable: true, action: 'lower' },
     { key: 'balanced', value: 500000, ratio: 0.5, reachable: true, action: 'lower' },
@@ -632,4 +651,54 @@ test('an automatic proportional pairing restores an unaligned native output ceil
   assert.deepEqual(row(), { id: MODEL, contextWindow: 1000000, maxTokens: 384500 });
   assert.deepEqual(values(tables), { context: undefined, output: undefined, memory: undefined });
   assert.deepEqual(host.warnings, []);
+});
+
+test('native 0.4 summary feasibility restricts gears and context/output edits while threshold writes are gone', async () => {
+  const native = nativeFixture();
+  native.ctx.get = name => name === 'compaction'
+    ? compactionEngine({ minSummaryTokens: 65536 }) : undefined;
+  const tables = new Map();
+  const host = await openHost(native, tables);
+  const initial = await host.read();
+  assert.equal(initial.status, 200);
+  assert.equal(initial.body.compaction.active.minSummaryTokens, 65536);
+  assert.deepEqual(initial.body.gears.map(({ key, reachable, action }) => ({ key, reachable, action })), [
+    { key: 'light', reachable: false, action: null },
+    { key: 'balanced', reachable: false, action: null },
+    { key: 'max', reachable: true, action: 'keep' },
+  ]);
+  assert.equal(native.writes.length, 0);
+
+  assert.equal((await host.gear(500000)).status, 409);
+  assert.equal((await host.send({ action: 'context', window: 500000 })).status, 409);
+  assert.equal((await host.send({ action: 'threshold', ratio: 0.95, expectedRatio: 0.9 })).status, 400);
+  assert.equal((await host.send({ action: 'output', maxTokens: 128000 })).status, 200,
+    'output remains adjustable within the native budget');
+  assert.equal(native.writes.length, 1);
+  assert.deepEqual(native.profile.providers[PROVIDER].models[0], { id: MODEL, contextWindow: 1000000, maxTokens: 128000 });
+  assert.equal(native.writes[0].providers[PROVIDER].models[0].compaction, undefined);
+});
+
+test('an unrecognised native compaction shape fails closed without touching budgets or preferences', async () => {
+  const native = nativeFixture();
+  native.ctx.get = name => name === 'compaction' ? {
+    ctx: { fiber: { entry: { options: { name: BASIC } } } }, config: { thresholdRatio: 0.9 },
+  } : undefined;
+  const tables = new Map();
+  const host = await openHost(native, tables);
+  const initial = await host.read();
+  assert.equal(initial.status, 200);
+  assert.deepEqual(initial.body.compaction, { active: { auto: true, invalid: true }, next: null });
+  assert.equal(initial.body.gears, undefined, 'no gear is offered when the native policy cannot be evaluated safely');
+  assert.equal(initial.body.context.canEdit, false);
+  assert.equal(initial.body.output.canEdit, false);
+  assert.equal(native.writes.length, 0);
+  assert.equal((await host.gear(500000)).status, 409);
+  assert.equal((await host.send({ action: 'context', window: 500000 })).status, 409);
+  assert.equal((await host.send({ action: 'output', maxTokens: 128000 })).status, 409);
+  assert.equal(native.writes.length, 0);
+  assert.equal(tables.get(PREFS)?.get('baseline')?.size ?? 0, 0);
+  assert.equal(tables.get(PREFS)?.get('effort')?.size ?? 0, 0);
+  assert.equal(tables.get(PAIRING)?.get('preference')?.size ?? 0, 0);
+  assert.equal(tables.get(GEAR)?.get('output')?.size ?? 0, 0);
 });
