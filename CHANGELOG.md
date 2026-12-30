@@ -2,6 +2,13 @@
 
 本文件按版本倒序记录 `dsh-smoother-gears` 的改动，最新版本在最上面。`1.8.2` 及更早的条目来自上游 `@ddraveller/smoother-dsh`，保留作出处记录。
 
+## 1.8.4 — 2026-12-30（GitHub Actions OIDC 发布）
+
+### 发布
+
+- 改用公开 GitHub Actions 的可信发布流程：推送匹配版本标签 `v1.8.4`，经 GitHub 托管的 Ubuntu／Node 24 CI、发布闸门和 `npm-release` 环境审批后，由 npm Trusted Publishing 的短期 OIDC 凭据发布并生成 provenance。工作流、预检脚本和维护说明不进入 npm 归档。
+- 运行时、界面、挂载 id、持久域和 `1.8.3` 的行为不变；本补丁只更新包版本、锁文件元数据及发布记录，用于验证新的发布路径。
+
 ## 1.8.3 — 2026-12-30（首个公开稳定版）
 
 ### 发布
