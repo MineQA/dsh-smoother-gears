@@ -6,7 +6,7 @@
 
 ## 在线安装
 
-通过 DSH 的插件管理器从 npm 安装 `@onesnowmen/dsh-smoother-gears@1.8.3`。包内已包含运行所需的预构建 Host/Client 文件和 GPL 对应源码，安装不需要构建步骤或额外运行时依赖。本版本仅在 DSH `0.3.0-rc.3` 上实测，不声称其他版本已逐一验证。
+通过 DSH 的插件管理器从 npm 安装 `@onesnowmen/dsh-smoother-gears@1.8.4`。包内已包含运行所需的预构建 Host/Client 文件和 GPL 对应源码，安装不需要构建步骤或额外运行时依赖。本版本仅在 DSH `0.3.0-rc.3` 上实测，不声称其他版本已逐一验证。
 
 设备上的原生上下文、输出上限、压缩比例与偏好属于用户数据；发布包不会在安装或升级时重置它们。若从以前未公开的本地目录链接迁来，请先停用并移除旧本地条目，再安装 scoped 包，避免同一挂载 id 被加载两次；插件自己的存储域不会因换包名而改名。
 
@@ -94,7 +94,7 @@
 | 项目 | 本分支 |
 | --- | --- |
 | npm 包名、挂载 id | `@onesnowmen/dsh-smoother-gears`、`dsh-smoother-gears` |
-| 公开版本 | `1.8.3`（GPL-3.0-only；历史 `1.8.2-local.1` 从未作为 npm 包发布） |
+| 公开版本 | `1.8.4`（GPL-3.0-only；`1.8.3` 是首个公开稳定版，历史 `1.8.2-local.1` 从未作为 npm 包发布） |
 | 主机 API | `/api/dsh-smoother-gears` |
 | 客户端命名空间 | `dsh-smoother-gears-model`、`dsh-smoother-gears-resize`、`dsh-smoother-gears-image` |
 | 独立存储域 | `dsh_smoother_gears_preferences` v2（`compatibleVersions: [1]`）、`dsh_smoother_gears_favorites` v1、**`dsh_smoother_gears_gear_memory` v1**、**`dsh_smoother_gears_output_pairing` v1** |
@@ -123,7 +123,7 @@ node --test --test-isolation=none
 - Windows 下 Node 默认多进程测试隔离可能受权限限制，所以用 `--test-isolation=none`；两个 npm script 已是这套命令。本地运行环境若未把 Node 放上 PATH，可用本机 runtime 的绝对路径调用同一命令。
 - 纯挡位/预算推导在 [context-gears.js](modules/composer-sliders/context-gears.js)，含两套输出规则、可重选挡位判定与精确恢复边界；主机事务在 [index.js](modules/composer-sliders/index.js)；二级页开关及保存调度在 [client.js](modules/composer-sliders/client.js)。`gear-budget.test.js` 以真实域/原生编辑桩及可注入的落盘后错误覆盖两模式、偏好持久/只写偏好/失败回滚、重开恢复、手动优先、显式预留、活动冻结预留、非整千输出与原值与补偿。当前自动化共 **136 项**，其中 `context-gears.test.js` **14 项**、`gear-budget.test.js` **19 项**；没有浏览器 DOM 自动化组件测试，界面表现以真实窗口验收记录为准。
 - 清单兼容声明沿用上游 `>=0.3.0-0 <0.4.0`，但当前只在 DSH NEXT `0.3.0-rc.3` 上实测，不声称已逐个测试历史版本或未来版本。
-- 公开用户无需构建。维护者从公开标签 `v1.8.3` 获取对应源码，安装锁文件中的开发依赖后运行上述命令；npm 归档同时携带 `dist/`、构建脚本与模块源码，方便核对和履行 GPL 源码提供义务。修改源码后必须重建并提交最终 `dist/`，再发布新的补丁版本；不要覆盖已发布版本。
+- 公开用户无需构建。维护者从当前公开标签 `v1.8.4` 获取对应源码，安装锁文件中的开发依赖后运行上述命令；npm 归档同时携带 `dist/`、构建脚本与模块源码，方便核对和履行 GPL 源码提供义务。修改源码后必须重建并提交最终 `dist/`，再发布新的补丁版本；不要覆盖已发布版本。正式版本由 GitHub Actions 的 `publish.yml` 在受保护环境审批后经 npm Trusted Publishing（OIDC）发布，维护说明记录配置与验收证据。
 
 ## 双模式功能实机验收（2026-12-29，本机真实窗口）
 
@@ -151,4 +151,4 @@ node --test --test-isolation=none
 
 ## 许可与出处
 
-本分支沿用上游 **GPL-3.0-only**；许可证全文见 [LICENSE](LICENSE)，图标及其他第三方声明见 [NOTICE](NOTICE) 与 [modules/chat-image-editor/NOTICE](modules/chat-image-editor/NOTICE)。公开 npm 包 `@onesnowmen/dsh-smoother-gears@1.8.3` 同时携带预构建产物、构建脚本与模块源码；对应源码标签为 [v1.8.3](https://github.com/MineQA/dsh-smoother-gears/tree/v1.8.3)。上游版本历史保留在 [CHANGELOG.md](CHANGELOG.md) 下方，本分支改动记在最上方。README 中所有界面图均为本机真实窗口的无重绘裁剪：2026-12-29 的四张来自双模式功能验收构建，2026-12-30 的 `gear-selected-style.png` 来自选中态 CSS 修正后重新构建、重载的真实窗口，2026-12-27 的五张保留为旧规则构建的历史证据；未使用上游旧版界面截图或示意图。
+本分支沿用上游 **GPL-3.0-only**；许可证全文见 [LICENSE](LICENSE)，图标及其他第三方声明见 [NOTICE](NOTICE) 与 [modules/chat-image-editor/NOTICE](modules/chat-image-editor/NOTICE)。公开 npm 包 `@onesnowmen/dsh-smoother-gears@1.8.4` 同时携带预构建产物、构建脚本与模块源码；对应源码标签为 [v1.8.4](https://github.com/MineQA/dsh-smoother-gears/tree/v1.8.4)。上游版本历史保留在 [CHANGELOG.md](CHANGELOG.md) 下方，本分支改动记在最上方。README 中所有界面图均为本机真实窗口的无重绘裁剪：2026-12-29 的四张来自双模式功能验收构建，2026-12-30 的 `gear-selected-style.png` 来自选中态 CSS 修正后重新构建、重载的真实窗口，2026-12-27 的五张保留为旧规则构建的历史证据；未使用上游旧版界面截图或示意图。
