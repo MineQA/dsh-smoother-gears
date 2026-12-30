@@ -1,0 +1,99 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify release candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node and npm
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+
+      - name: Install locked development dependencies
+        run: npm ci
+
+      - name: Rebuild distributable bundles
+        run: npm run build
+
+      - name: Require committed bundles to be reproducible
+        run: git diff --exit-code -- dist
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Check release guard rules
+        run: node scripts/release-preflight.check.mjs
+
+      # A manual dispatch on main is verification only. Tag runs enforce
+      # exact version/tag equality, main ancestry, and an absent npm version.
+      - name: Check package metadata, archive, and release identity
+        env:
+          RELEASE_PREFLIGHT_MODE: ${{ github.event_name == 'workflow_dispatch' && 'structural' || 'release' }}
+        run: node scripts/release-preflight.mjs
+
+  publish:
+    name: Publish with npm Trusted Publishing
+    if: github.event_name == 'push'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node, npm, and the public registry
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install locked development dependencies
+        run: npm ci
+
+      - name: Rebuild distributable bundles
+        run: npm run build
+
+      - name: Require committed bundles to be reproducible
+        run: git diff --exit-code -- dist
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Recheck release identity before requesting OIDC authority
+        run: node scripts/release-preflight.mjs
+
+      - name: Publish public package with provenance
+        run: npm publish --provenance --access public --tag latest
+
+      - name: Record published coordinates
+        run: |
+          echo "Published @onesnowmen/dsh-smoother-gears@$(node -p "require('./package.json').version") from ${GITHUB_SHA} by workflow ${GITHUB_WORKFLOW_REF}" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://www.npmjs.com/package/@onesnowmen/dsh-smoother-gears" >> "$GITHUB_STEP_SUMMARY"

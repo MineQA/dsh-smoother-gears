@@ -44,6 +44,13 @@
 
 ## 发布与验收
 
+- **现行正常发布只走 GitHub Actions 的 npm Trusted Publishing（OIDC）**，不在本机运行 `pnpm publish`/`npm publish`，不在 GitHub Secrets、仓库或包内保存 `NPM_TOKEN`。两个公开仓库独立维护：本仓库的工作流是 `.github/workflows/ci.yml` 和 `.github/workflows/publish.yml`，npm 包设置绑定 `MineQA/dsh-smoother-gears`、工作流文件名 `publish.yml`、Environment `npm-release`；GitHub 仓库同名 Environment 对 `v*` 标签部署，并配置发布审批。
+- 日常推送 `main`/PR 由 `ci.yml` 在 GitHub 托管 Ubuntu、Node 24 上执行 `npm ci`、重建、`git diff --exit-code -- dist`、全套测试、预检规则检查和真实 `npm pack --dry-run` 清单检查。它没有 `id-token: write`，不会发布；手动分派 `publish.yml` 只跑同样的验证，标签事件才会进入 OIDC 发布 job。
+- 正式发布步骤：在 `main` 更新 `package.json` 版本、`package-lock.json` 顶层与 `CHANGELOG.md`，通过 CI 后合并；由受保护的发布角色创建匹配的版本标签 `v${version}` 并推送。工作流自动验证标签精确等于 `v${version}`、提交是 `origin/main` 祖先、正式版本尚不在公共 registry，再经 `npm-release` 审批后仅发布 job 获短期 `id-token: write`，用 `npm publish --provenance --access public --tag latest` 发布。不要移动标签或重跑已成功的版本。
+- `scripts/release-preflight.mjs` 是无第三方依赖的发布闸门：检查 scoped 包名、稳定 SemVer、GPL-3.0-only、public access、仓库地址、npm CLI、真实归档及（release 模式）标签/祖先/registry。其 `scripts/release-preflight.check.mjs` 用离线规则用例验证拒绝路径；`--structural` 用于 CI/手动干跑，不发布。`scripts/` 与 `.github/` 不进入 npm 包。GitHub 托管 runner 直接调用系统 npm；本机无系统 npm 时可用 `RELEASE_NPM_CLI=<npm-cli.js 路径>` 让 Node 直接执行该工具，这只是工具路径，不是凭据。
+- 依赖安装版 DSH Electron/Schemastery 的测试与实机交互仍属本地回归；Ubuntu CI 运行完整 smoother Node 测试，不声称执行了真实桌面点击。任何新正式版本发布后，等 registry 传播完成再匿名核验版本、integrity/provenance，并在隔离 profile 安装；不要用刚 `npm publish` 返回后的同 job 立即回读作为唯一成功条件。
+- 首次本机手工发布的历史证据保留如下；它解释了如何完成 2026-12-30 的 `1.8.3` 和后续 OIDC 信任配置的来源，不再是后续版本的操作指导。
+
 - 发布物只从干净的公开标签对应工作树制作。先运行构建与全套测试，再用真实 npm/pnpm 打包工具生成归档；检查实际文件清单包含预构建 `dist/`、模块源码、入口、`bundle.mjs`、锁文件、LICENSE、NOTICE 及原有资产，且不含 `.git`、`node_modules`、临时日志或凭据。
 - npm 包名为 `@onesnowmen/dsh-smoother-gears`，scoped 包必须公开访问，首个稳定版为 `1.8.3`。发布前确认 npm 身份、2FA、名称可用性及公开标签；发布后核对 registry 元数据与匿名下载。不要把本地打包成功当作已经上线。
 - **2026-12-30 实际发布与切换记录**：`onesnowmen` 交互认证并完成 2FA 后发布 `@onesnowmen/dsh-smoother-gears@1.8.3`。registry 匿名读取 200，`latest=1.8.3`，GPL-3.0-only，发布时间 `2026-12-30T07:59:50.260Z`；公开 tarball 匿名下载 790,715 字节，与本地产物逐字节相同，SHA-256 `9496d67690d21304625d15a93af4ea855ee5a7d0f72137e82511eaaad5ee742c`，SHA-512 integrity 与 registry 相符。npm 新包暂存过程中 registry 自动出现内部 `0.0.0-stage` 占位版本，稳定 `latest` 指向正式 `1.8.3`，不要删除或覆盖该占位或已发布版本。
