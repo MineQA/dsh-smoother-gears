@@ -8,7 +8,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const EXPECTED_NAME = '@onesnowmen/dsh-smoother-gears';
 export const EXPECTED_REPO = 'https://github.com/MineQA/dsh-smoother-gears';
 export const EXPECTED_LICENSE = 'GPL-3.0-only';
-export const EXPECTED_FILE_COUNT = 60;
+export const EXPECTED_FILE_COUNT = 61;
+export const EXPECTED_ASSET_COUNT = 11;
 export const STABLE_SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 export const REQUIRED_FILES = [
@@ -46,7 +47,7 @@ export function validateArchiveFiles(input) {
   for (const required of REQUIRED_FILES) if (!unique.has(required)) errors.push(`archive is missing ${required}`);
   if (files.length !== EXPECTED_FILE_COUNT) errors.push(`archive must contain ${EXPECTED_FILE_COUNT} entries, found ${files.length}`);
   const assets = files.filter((file) => file.startsWith('docs/assets/'));
-  if (assets.length !== 10) errors.push(`archive must contain 10 docs/assets files, found ${assets.length}`);
+  if (assets.length !== EXPECTED_ASSET_COUNT) errors.push(`archive must contain ${EXPECTED_ASSET_COUNT} docs/assets files, found ${assets.length}`);
   const modules = files.filter((file) => file.startsWith('modules/'));
   if (modules.length !== 35) errors.push(`archive must contain 35 modules source files, found ${modules.length}`);
 
