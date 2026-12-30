@@ -14,8 +14,11 @@ function build(...args) {
   if (run.status !== 0) process.exit(run.status ?? 1);
 }
 
-build('host-entry.js', '--platform=node', '--format=esm', '--outfile=dist/host.js');
-build('client-entry.js', '--platform=browser', '--format=cjs', '--outfile=dist/client.js',
+// Keep generated comments and symbol names on the lexical node_modules paths.
+// This makes pnpm's symlinked store produce the same bundles as npm ci's flat
+// layout used by the release workflow.
+build('host-entry.js', '--platform=node', '--format=esm', '--preserve-symlinks', '--outfile=dist/host.js');
+build('client-entry.js', '--platform=browser', '--format=cjs', '--preserve-symlinks', '--outfile=dist/client.js',
   '--external:react', '--external:react-dom',
   `--banner:js=window.__ModuleLoader__.load({id:${JSON.stringify(name)},factory(require){const module={exports:{}};`,
   '--footer:js=return module.exports;}});');
