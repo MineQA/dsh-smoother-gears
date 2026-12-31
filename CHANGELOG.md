@@ -2,7 +2,12 @@
 
 本文件按版本倒序记录 `dsh-smoother-gears` 的改动，最新版本在最上面。`1.8.2` 及更早的条目来自上游 `@ddraveller/smoother-dsh`，保留作出处记录。
 
-## 1.8.6 — 2027-01-01（本地候选，未发布 npm）
+## 1.8.6 — 2027-01-01
+
+### 发布
+
+- 由 GitHub Actions 的 npm Trusted Publishing（OIDC）发布；附注标签 `v1.8.6`（标签对象 `fcba1a48d5956b9e830793fa03cc36c6d670b50d`）指向提交 `80e13b4e030f5d4b3fe1dd02b82a2c9d458b4460`。运行 [53005082465](https://github.com/MineQA/dsh-smoother-gears/actions/runs/53005082465) 的 Verify 与经 `MineQA` 在 `npm-release` 环境批准后的 Publish 均成功。registry 记录发布时间 `2026-12-31T17:11:53.662Z`，传播后 `latest=1.8.6`，发布者 `GitHub Actions <npm-oidc-no-reply@github.com>`、`gitHead=80e13b4…`。
+- npm 匿名下载归档 **1,146,858 字节、65 个文件**（解包 2,407,905 字节），SHA-256 `9fc5b2d0a86484a515ba5b282203cccd9d76ca0635c913be18cacae0789f7fea`，SHA-1 `7067f33d74d876f488b2636b5d88447b8da513f4` 与 `sha512-VskJgGlmIePa3ld+LHEJcV7Q+B3RFshcMkKbVy4iaA/CyKUYRMVN/g15JEb0C8pTP06uamyjyG3qNQjyuLlwXA==` 均匹配 registry。attestations 解码为 publish v0.1 与 SLSA provenance v1，workflow 指向 `MineQA/dsh-smoother-gears/.github/workflows/publish.yml` 的 `refs/tags/v1.8.6`，builder 为 GitHub hosted runner。归档两份 dist 哈希与最终候选一致。desktop 已由受支持插件管理器安装 registry 精确 1.8.6，安装目录与匿名下载解包逐文件一致，真实 DSH 0.4.0-rc.1 窗口复核正常；三个用户存储文件哈希未变。
 
 ### 显示与不可用状态
 
@@ -18,7 +23,7 @@
 ### 验证边界
 
 - 全套 **140 项通过、0 失败、0 跳过**（格式化 2、原因分类新增 2、预算事务新增 2 等）；覆盖 Kimi 同形场景初始不可用 → 只降输出至 256K → 三挡恢复 `262K / 524K / 1M`（实际 1,048,000）而窗口不变。
-- 候选 `1.8.6` 通过插件管理器在 DSH 0.4.0-rc.1 上真实加载并做只读界面核对；本条为本地未发布记录，发布后才按 GitHub Actions OIDC 流程上线。
+- 候选 `1.8.6` 通过插件管理器在 DSH 0.4.0-rc.1 上真实加载并做界面核对；发布后已在线更新 desktop 并复核，最终状态为 registry `1.8.6`。
 - 发布预检的归档清单随四张 1.8.6 真实截图更新为 **65 个文件／15 张 `docs/assets`／35 个模块文件**；规则检查通过，候选尚未打包发布。
 
 ## 1.8.5 — 2026-12-31（DSH 0.4 兼容维护）

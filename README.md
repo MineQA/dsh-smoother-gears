@@ -6,9 +6,9 @@
 
 ## 在线安装
 
-通过 DSH 的插件管理器从 npm 安装 `@onesnowmen/dsh-smoother-gears@1.8.5`。包内已包含运行所需的预构建 Host/Client 文件和 GPL 对应源码，安装不需要构建步骤或额外运行时依赖。**1.8.5 适配 DSH 0.4 系列**，在 `0.4.0-rc.1` 上真实加载验收；声明范围 `>=0.4.0-rc.1 <0.5.0-0`。发布时官方 npm `latest/next` 已到 `0.4.0-rc.2`，其公开说明只有新文件权限与分叉按钮修复，未在本机另装 rc.2。仍使用 DSH 0.3 的用户应保留 `1.8.4`。
+通过 DSH 的插件管理器从 npm 安装 `@onesnowmen/dsh-smoother-gears@1.8.6`。包内已包含运行所需的预构建 Host/Client 文件和 GPL 对应源码，安装不需要构建步骤或额外运行时依赖。**1.8.6 适配 DSH 0.4 系列**，在 `0.4.0-rc.1` 上真实加载验收；声明范围 `>=0.4.0-rc.1 <0.5.0-0`。发布时官方 npm `latest/next` 已到 `0.4.0-rc.2`，其公开说明只有新文件权限与分叉按钮修复，未在本机另装 rc.2。仍使用 DSH 0.3 的用户应保留 `1.8.4`。
 
-当前仓库 `main` 的源码版本是 **`1.8.6` 本地候选，尚未发布 npm、未打标签**；下文安装命令仍指公开最新 `1.8.5`。1.8.6 候选只优化 K/M 显示与「不可用」说明，已在本机 DSH 0.4.0-rc.1 验收后把 desktop 恢复为 registry 1.8.5；详见下方候选验收记录。
+当前公开最新版本为 **`1.8.6`**，已于 2027-01-01 通过 GitHub Actions OIDC 发布，desktop 已在线更新到 registry 1.8.6 并复核。1.8.6 优化 K/M 显示与「不可用」说明，三挡、输出规则、存储语义和 DSH 0.4 兼容范围沿用 1.8.5；完整实测见下方 1.8.6 验收记录。
 
 设备上的原生上下文、输出上限、压缩比例与偏好属于用户数据；发布包不会在安装或升级时重置它们。**1.8.5 起完全移除压缩比例调节**：不显示第三滑块或百分比选项，主机也不再接受 `threshold` 写请求。插件仅只读理解原生压缩策略，用来判断上下文与输出预算是否可行并显示估算，绝不改写原生压缩配置。若从以前未公开的本地目录链接迁来，请先停用并移除旧本地条目，再安装 scoped 包，避免同一挂载 id 被加载两次；插件自己的存储域不会因换包名而改名。
 
@@ -96,7 +96,7 @@
 | 项目 | 本分支 |
 | --- | --- |
 | npm 包名、挂载 id | `@onesnowmen/dsh-smoother-gears`、`dsh-smoother-gears` |
-| 公开版本／仓库候选 | npm `latest=1.8.5`；`main` 为 `1.8.6` 本地候选，未发布。GPL-3.0-only；`1.8.3` 是首个公开稳定版，历史 `1.8.2-local.1` 从未作为 npm 包发布 |
+| 公开版本 | npm `latest=1.8.6`。GPL-3.0-only；`1.8.3` 是首个公开稳定版，历史 `1.8.2-local.1` 从未作为 npm 包发布 |
 | DSH 兼容范围 | `>=0.4.0-rc.1 <0.5.0-0`；真实窗口验收于 `0.4.0-rc.1` |
 | 主机 API | `/api/dsh-smoother-gears` |
 | 客户端命名空间 | `dsh-smoother-gears-model`、`dsh-smoother-gears-resize`、`dsh-smoother-gears-image` |
@@ -126,17 +126,17 @@ node --test --test-isolation=none
 - Windows 下 Node 默认多进程测试隔离可能受权限限制，所以用 `--test-isolation=none`；两个 npm script 已是这套命令。本地运行环境若未把 Node 放上 PATH，可用本机 runtime 的绝对路径调用同一命令。
 - 纯挡位/输出推导与不可用原因分类在 [context-gears.js](modules/composer-sliders/context-gears.js)，含两套输出规则、可重选挡位判定与精确恢复边界；主机事务在 [index.js](modules/composer-sliders/index.js)；只读原生压缩策略在 [compaction-policy.js](modules/composer-sliders/compaction-policy.js)，共享阈值/摘要空间计算在 [compaction-threshold.js](modules/composer-sliders/compaction-threshold.js)；K/M 紧凑格式在 [token-format.js](modules/composer-sliders/token-format.js)；界面及保存调度在 [client.js](modules/composer-sliders/client.js)。当前 1.8.6 候选自动化共 **140 项通过、0 失败、0 跳过**：压缩阈值 6、只读策略 6、挡位纯规则 16、上下文微调 22、预算事务 23、收藏 6、偏好/主机 9、徽标格式 2、清单 2、图片编辑/事务 44、输入框高度 4。没有浏览器 DOM 自动化组件测试，界面表现以真实窗口验收记录为准。
 - 1.8.5 的 `engines.dsh` 为 **`>=0.4.0-rc.1 <0.5.0-0`**，依据实际运行的 DSH `0.4.0-rc.1` 确定下限并允许同一 0.4 系列后续版本；只在 rc.1 上做了真实窗口验收，不声称已逐个测试 rc.2、未来 0.4 补丁或 0.3。DSH 0.3 继续用 1.8.4。
-- 公开用户无需构建。维护者从当前公开标签 `v1.8.5` 获取对应源码，安装锁文件中的开发依赖后运行上述命令；npm 归档同时携带 `dist/`、构建脚本与模块源码，方便核对和履行 GPL 源码提供义务。修改源码后必须重建并提交最终 `dist/`，再发布新的补丁版本；不要覆盖已发布版本。正式版本由 GitHub Actions 的 `publish.yml` 在受保护环境审批后经 npm Trusted Publishing（OIDC）发布，维护说明记录配置与验收证据。
+- 公开用户无需构建。维护者从当前公开标签 `v1.8.6` 获取对应源码，安装锁文件中的开发依赖后运行上述命令；npm 归档同时携带 `dist/`、构建脚本与模块源码，方便核对和履行 GPL 源码提供义务。修改源码后必须重建并提交最终 `dist/`，再发布新的补丁版本；不要覆盖已发布版本。正式版本由 GitHub Actions 的 `publish.yml` 在受保护环境审批后经 npm Trusted Publishing（OIDC）发布，维护说明记录配置与验收证据。
 
-## 1.8.6 候选：K/M 显示统一与「不可用」说明（2027-01-01，DSH 0.4.0-rc.1）
+## 1.8.6 发布与验收：K/M 显示统一与「不可用」说明（2027-01-01，DSH 0.4.0-rc.1）
 
-> **状态**：源码、构建与真实窗口候选验收已完成；尚未提交发布标签、未上传 npm，desktop 已恢复安装公开 registry `1.8.5`。以下截图来自真实加载的 `1.8.6` 候选 tarball。
+> **状态**：已由 GitHub Actions OIDC 发布并在本机传播验证；desktop 最终安装公开 registry `1.8.6`。下面四张截图取自发布前真实加载的同字节候选 tarball，在线副本已与匿名下载归档逐文件核对一致。
 
 - **统一紧凑显示，不使用约等号**：底栏徽标、菜单标题、三挡、滑杆读数统一用 K/M。`1,000,000／1,048,000／1,048,576 → 1M`，`1,500,000 → 1.5M`，`524,000 → 524K`，`262,000 → 262K`，`900,000 → 900K`，`65,536 → 66K`，`999,500 → 1M`，`1–999 → <1K`，无效数为 `—`。四舍五入仅用于显示，挡位选择、原生写入和存储仍用原始整数；只读公式、恢复原值说明与错误信息继续使用精确整数，悬停和读屏同时提供精确值（如「1M（1,048,576 tokens）」）。
 - **Kimi K3.2 Flash 不可用原因**：主机返回 `context.canEdit=false`、`output.canEdit=true`、`unavailableReason=outputFillsWindow`。菜单显示两行说明「最大输出占满了窗口／先调低最大输出，三挡即可恢复可用」，右侧箭头 `aria-label` 为「微调最大输出以启用三挡」；微调页只显示上下文原因，不显示冲突的「拖动滑块可自定义」，输出滑杆保持可调并给出保存后返回的引导。[一级页实拍](docs/assets/unavailable-output-fills-window.png)、[微调页实拍](docs/assets/unavailable-output-fills-window-tune.png)。
 - **原因细分**：`compactionUnsupported` 对未知/畸形原生策略失败关闭；`sessionReservationFillsWindow` 对显式会话固定预留不给无效的调低输出建议；`outputFillsWindowReadonly` 说明输出不可在此调整；`noFeasibleBudget` 只给通用检查建议，不承诺降输出有效。正常可用时 `unavailableReason=null`。该字段只加在读取响应，不写存储。
 - **真实窗口结果**：DeepSeek V4.1 Flash 1214／High 的原生 1M 在底栏显示 `1M`，读屏值 `1M (1,000,000 个 token)`；切到 Kimi 只读核对标题、底栏 `1M`，实际 tooltip/读屏为 `1M (1,048,576 个 token)`，并核对一级页原因、箭头名称、微调页原因及输出滑杆。再切到 Hy4.1 flash 最大挡：标题、三挡与底栏均为 `1M`，原始值仍为 `1,048,576`（最大挡目标 `1,048,000` 的悬停说明保留精确值）。点击「均衡 524K」后实际原生写入使标题/均衡挡/底栏均为 `524K`（精确 524,000），随后点击「最大 1M」恢复原生窗口与输出；三个存储文件 SHA-256 与候选验收前完全一致（preferences `c8766e7f…`、memory `3a7341b4…`、pairing `737e80cc…`）。实拍：[最大挡](docs/assets/unified-km-max.png)、[均衡挡](docs/assets/unified-km-balanced.png)。
-- **自动化与产物**：修复过程中发现上下文禁用时仍显示通用拖动说明，已改为仅显示原因并重建复核。全套 **140 项通过、0 失败、0 跳过**；新增 Kimi 同形夹具验证初始不可用、不写原生，只降输出到 256K 后三挡恢复可达且窗口不变，并新增显式会话预留原因测试。1.8.6 候选 `node bundle.mjs` 两次确定性产物：[dist/host.js](dist/host.js) **808,362 字节**（SHA-256 `0115e7bd1bc825ba06149e02c9be7f620291b8accb6e5b5e5dc6c904032171de`），[dist/client.js](dist/client.js) **230,943 字节**（SHA-256 `cc7c3f97f641ac08c9b8c9e5f22b4e08e06ce9ccd866eaabe8ce12cc3500a011`）。模型最终恢复为 DeepSeek V4.1 Flash 1214／High，desktop 插件经管理器恢复 registry `1.8.5`，临时候选目录清理。
+- **自动化与产物**：修复过程中发现上下文禁用时仍显示通用拖动说明，已改为仅显示原因并重建复核。全套 **140 项通过、0 失败、0 跳过**；新增 Kimi 同形夹具验证初始不可用、不写原生，只降输出到 256K 后三挡恢复可达且窗口不变，并新增显式会话预留原因测试。1.8.6 候选 `node bundle.mjs` 两次确定性产物：[dist/host.js](dist/host.js) **808,362 字节**（SHA-256 `0115e7bd1bc825ba06149e02c9be7f620291b8accb6e5b5e5dc6c904032171de`），[dist/client.js](dist/client.js) **230,943 字节**（SHA-256 `cc7c3f97f641ac08c9b8c9e5f22b4e08e06ce9ccd866eaabe8ce12cc3500a011`）。模型最终恢复为 DeepSeek V4.1 Flash 1214／High，候选验收后曾恢复 registry `1.8.5`，正式发布后已由插件管理器在线更新并最终保持 registry `1.8.6`，临时候选目录清理。**最终在线复核（2026-12-31 17:09–17:12 UTC）**：标签 `v1.8.6`→提交 `80e13b4e030f5d4b3fe1dd02b82a2c9d458b4460`；工作流 [53005082465](https://github.com/MineQA/dsh-smoother-gears/actions/runs/53005082465) 的 Verify 与经 `MineQA` 在 `npm-release` 批准后的 Publish 均成功。npm `latest=1.8.6`，发布时间 `2026-12-31T17:11:53.662Z`，发布者 GitHub Actions OIDC；归档 **1,146,858 字节、65 文件**，SHA-256 `9fc5b2d0a86484a515ba5b282203cccd9d76ca0635c913be18cacae0789f7fea`、SHA-1 `7067f33d74d876f488b2636b5d88447b8da513f4` 与 SHA-512 integrity 全部匹配；attestations 为 publish v0.1 与 SLSA provenance v1（workflow `MineQA/dsh-smoother-gears/.github/workflows/publish.yml`、`refs/tags/v1.8.6`、GitHub hosted builder）。desktop 依赖精确 `"1.8.6"`，安装目录与匿名归档解包 `diff -qr` 无差异，最终真实窗口显示原生 1M／High 与统一 `1M`，三个存储文件哈希未变。
 - **截图来源**：四张均为真实 CUA 规范化窗口 `WEBP 2000×1260` 的无标注、无调色裁剪。Kimi 一级页原始截图 SHA-256 `81dc0392…79ce0ee`，裁剪 `(866,849,1276,1157)` → `410×308 RGB`；微调页原始 `f75d2ed4…f090294`，裁剪 `(866,697,1276,1157)` → `410×460 RGB`。Hy4 最大挡原始 `c7cd44b0…6e1bc9`、均衡挡原始 `a94bf652…40625b`，均裁剪 `(866,884,1276,1235)` → `410×351 RGB`（同时保留下方聊天框徽标）。旧含 `1048K`／带逗号底栏的截图属于1.8.5及更早版本历史。
 
 ## 1.8.5 兼容验收（2026-12-31，DSH 0.4.0-rc.1 真实窗口）
@@ -176,4 +176,4 @@ node --test --test-isolation=none
 
 ## 许可与出处
 
-本分支沿用上游 **GPL-3.0-only**；许可证全文见 [LICENSE](LICENSE)，图标及其他第三方声明见 [NOTICE](NOTICE) 与 [modules/chat-image-editor/NOTICE](modules/chat-image-editor/NOTICE)。公开 npm 包 `@onesnowmen/dsh-smoother-gears@1.8.5` 同时携带预构建产物、构建脚本与模块源码；对应源码标签为 [v1.8.5](https://github.com/MineQA/dsh-smoother-gears/tree/v1.8.5)。上游版本历史保留在 [CHANGELOG.md](CHANGELOG.md) 下方，本分支改动记在最上方。README 中所有界面图均为本机真实窗口的无重绘裁剪：`dsh-0.4-readonly-budget.png` 来自 DSH 0.4.0-rc.1 上真实加载的 1.8.5；2026-12-29 的四张双模式实拍、2026-12-30 的选中态实拍和 2026-12-27 的五张旧规则实拍均保留为 DSH 0.3 历史证据，其中旧图仍显示已被 1.8.5 移除的第三滑块或旧压缩默认值；未使用上游旧版界面截图或示意图。
+本分支沿用上游 **GPL-3.0-only**；许可证全文见 [LICENSE](LICENSE)，图标及其他第三方声明见 [NOTICE](NOTICE) 与 [modules/chat-image-editor/NOTICE](modules/chat-image-editor/NOTICE)。公开 npm 包 `@onesnowmen/dsh-smoother-gears@1.8.6` 同时携带预构建产物、构建脚本与模块源码；对应源码标签为 [v1.8.6](https://github.com/MineQA/dsh-smoother-gears/tree/v1.8.6)。上游版本历史保留在 [CHANGELOG.md](CHANGELOG.md) 下方，本分支改动记在最上方。README 中所有界面图均为本机真实窗口的无重绘裁剪：`unavailable-output-fills-window.png`、`unavailable-output-fills-window-tune.png`、`unified-km-max.png`、`unified-km-balanced.png` 来自 DSH 0.4.0-rc.1 上真实加载的 1.8.6；`dsh-0.4-readonly-budget.png` 来自 1.8.5；其余十张保留为 DSH 0.3／历史规则证据，其中旧图仍显示已被移除的第三滑块、旧压缩默认值或未统一的数值格式；未使用上游旧版界面截图或示意图。
