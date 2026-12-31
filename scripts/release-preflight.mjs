@@ -8,8 +8,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const EXPECTED_NAME = '@onesnowmen/dsh-smoother-gears';
 export const EXPECTED_REPO = 'https://github.com/MineQA/dsh-smoother-gears';
 export const EXPECTED_LICENSE = 'GPL-3.0-only';
-export const EXPECTED_FILE_COUNT = 61;
-export const EXPECTED_ASSET_COUNT = 11;
+export const EXPECTED_FILE_COUNT = 65;
+export const EXPECTED_ASSET_COUNT = 15;
 export const STABLE_SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 export const REQUIRED_FILES = [

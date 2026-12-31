@@ -20378,6 +20378,23 @@ function planGearChoice({
   else reachable = fits(window, native) && fits(window, desiredOutput);
   return { reachable, desiredOutput, action: target.action, reason: reachable ? null : "budget-unavailable" };
 }
+var UNAVAILABLE_REASONS = Object.freeze([
+  "compactionUnsupported",
+  "sessionReservationFillsWindow",
+  "outputFillsWindow",
+  "outputFillsWindowReadonly",
+  "noFeasibleBudget"
+]);
+function contextUnavailableReason({ context, output: output2, explicit, compaction, gears } = {}) {
+  if (compaction?.active?.invalid || compaction?.next?.invalid) return "compactionUnsupported";
+  const window = positive2(context?.current) ? context.current : null;
+  if (window !== null && Number.isSafeInteger(explicit) && explicit >= window) return "sessionReservationFillsWindow";
+  if (window !== null && explicit == null && Number.isSafeInteger(output2?.current) && output2.current >= window) {
+    return output2.canEdit === true ? "outputFillsWindow" : "outputFillsWindowReadonly";
+  }
+  if (context?.canEdit === true && Array.isArray(gears) && gears.some((gear) => gear?.reachable === true)) return null;
+  return "noFeasibleBudget";
+}
 
 // modules/composer-sliders/preferences.js
 function preferenceKey(provider, model) {
@@ -20423,9 +20440,8 @@ function registerNewSessionDefaults(ctx, { effort, team }) {
 
 // modules/composer-sliders/token-format.js
 var grouped = new Intl.NumberFormat();
-function formatTokenCount(count) {
-  if (!Number.isSafeInteger(count) || count < 0) return "\u2014";
-  return count % 1e6 === 0 ? `${count / 1e6}M` : count % 1e3 === 0 ? `${count / 1e3}K` : grouped.format(count);
+function formatExactTokenCount(count) {
+  return Number.isSafeInteger(count) && count >= 0 ? grouped.format(count) : "\u2014";
 }
 
 // modules/composer-sliders/index.js
@@ -20553,10 +20569,12 @@ async function apply(ctx) {
       });
       return { ...gear, reachable: plan.reachable, action: plan.action };
     }) : [];
+    const unavailableReason = contextUnavailableReason({ context, output: output2, explicit, compaction, gears });
     return {
       context,
       gears: gears.length ? gears : void 0,
       outputPairing: mode,
+      unavailableReason,
       output: { ...output2, effective: explicit ?? configuredOutput, hasSessionOverride: explicit !== void 0 },
       compaction
     };
@@ -20596,7 +20614,7 @@ async function apply(ctx) {
     }
     const frozenReservation = currentAgent?.status === "running" ? currentAgent.session?.requestHeader?.()?.config?.maxTokens : void 0;
     if (Number.isSafeInteger(frozenReservation) && frozenReservation > gear.value) {
-      throw new ContextWindowError(`The current response still reserves ${formatTokenCount(frozenReservation)} output tokens. Finish or stop it before lowering the context window to ${formatTokenCount(gear.value)}.`);
+      throw new ContextWindowError(`The current response still reserves ${formatExactTokenCount(frozenReservation)} output tokens. Finish or stop it before lowering the context window to ${formatExactTokenCount(gear.value)}.`);
     }
     const desired = plan.desiredOutput;
     const restoreContext = gear.key === "max" && context.canRestore;

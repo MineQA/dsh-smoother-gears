@@ -168,3 +168,23 @@ export function planGearChoice({ key, window, currentWindow, currentOutput, outp
 export function shouldCommitGear(selectedKey, gear) {
   return Boolean(gear?.key) && (selectedKey !== gear.key || gear.action !== 'keep');
 }
+
+export const UNAVAILABLE_REASONS = Object.freeze([
+  'compactionUnsupported', 'sessionReservationFillsWindow', 'outputFillsWindow',
+  'outputFillsWindowReadonly', 'noFeasibleBudget',
+]);
+
+/**
+ * Explain why no context gear can be offered. Reasons with a concrete remedy
+ * require proof from host state; the fallback never promises lowering output helps.
+ */
+export function contextUnavailableReason({ context, output, explicit, compaction, gears } = {}) {
+  if (compaction?.active?.invalid || compaction?.next?.invalid) return 'compactionUnsupported';
+  const window = positive(context?.current) ? context.current : null;
+  if (window !== null && Number.isSafeInteger(explicit) && explicit >= window) return 'sessionReservationFillsWindow';
+  if (window !== null && explicit == null && Number.isSafeInteger(output?.current) && output.current >= window) {
+    return output.canEdit === true ? 'outputFillsWindow' : 'outputFillsWindowReadonly';
+  }
+  if (context?.canEdit === true && Array.isArray(gears) && gears.some(gear => gear?.reachable === true)) return null;
+  return 'noFeasibleBudget';
+}

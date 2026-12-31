@@ -1,18 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatTokenCount } from './token-format.js';
+import { formatExactTokenCount, formatTokenCount } from './token-format.js';
 
-test('the composer badge uses the same direct K/M format as the budget readings', () => {
-  assert.equal(formatTokenCount(250_000), '250K');
-  assert.equal(formatTokenCount(384_000), '384K');
-  assert.equal(formatTokenCount(600_000), '600K');
-  assert.equal(formatTokenCount(1_000_000), '1M');
-  assert.equal(formatTokenCount(1_048_000), '1048K');
-  assert.equal(formatTokenCount(1_000), '1K');
+test('compact readings use K or M only and normalize rounded values to M', () => {
+  for (const [count, expected] of [
+    [0, '0K'], [1, '<1K'], [999, '<1K'], [1_000, '1K'], [1_500, '2K'],
+    [32_768, '33K'], [65_536, '66K'], [217_232, '217K'], [250_000, '250K'],
+    [262_000, '262K'], [384_000, '384K'], [524_000, '524K'], [600_000, '600K'],
+    [900_000, '900K'], [999_400, '999K'], [999_500, '1M'],
+    [1_000_000, '1M'], [1_048_000, '1M'], [1_048_576, '1M'],
+    [1_500_000, '1.5M'], [2_000_000, '2M'],
+  ]) assert.equal(formatTokenCount(count), expected, String(count));
 });
 
-test('non-round readings stay exact and missing values become a dash', () => {
-  assert.equal(formatTokenCount(1_048_576), new Intl.NumberFormat().format(1_048_576));
-  assert.equal(formatTokenCount(546_321), new Intl.NumberFormat().format(546_321));
-  for (const invalid of [null, undefined, -1, 1.5, NaN]) assert.equal(formatTokenCount(invalid), '—');
+test('exact values remain available for formulas, errors and accessible descriptions', () => {
+  assert.equal(formatExactTokenCount(1_048_576), new Intl.NumberFormat().format(1_048_576));
+  assert.equal(formatExactTokenCount(65_536), new Intl.NumberFormat().format(65_536));
+  assert.equal(formatExactTokenCount(384_000), new Intl.NumberFormat().format(384_000));
+  for (const invalid of [null, undefined, -1, 1.5, NaN]) {
+    assert.equal(formatTokenCount(invalid), '—');
+    assert.equal(formatExactTokenCount(invalid), '—');
+  }
 });

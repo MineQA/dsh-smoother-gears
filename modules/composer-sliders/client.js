@@ -33,6 +33,17 @@ const messages = {
     afterResume: 'Once native compaction resumes',
     activeEstimate: 'The current configuration triggers compaction at around {amount} of total input.',
     autoOff: 'Auto-compaction is off', originalValue: 'Original value: {value}', restoreField: 'Restore original: {field}', exact: 'Custom value', unavailable: 'Unavailable',
+    unavailableCompactionUnsupported: 'Compaction budget unrecognised',
+    unavailableCompactionUnsupportedHint: 'The native compaction policy is not supported here, so budget-dependent adjustments are paused. Check compaction settings or update the plugin, then reload.',
+    unavailableSessionReservation: 'This session reservation fills the window',
+    unavailableSessionReservationHint: 'It is fixed for this session; lowering the configured max output cannot remove it.',
+    unavailableOutputFillsWindow: 'Max output fills the window',
+    unavailableOutputFillsWindowHint: 'Lower max output first; the three gears will become available again.',
+    unavailableOutputFillsWindowReadonlyHint: 'Max output cannot be changed in this configuration. Check the model settings.',
+    unavailableNoFeasibleBudget: 'No gear is available',
+    unavailableNoFeasibleBudgetHint: 'No legal choice fits the current window, output and native compaction budget. Check max output, window limits or compaction settings.',
+    outputRecoveryHint: 'Save a lower max output, then return to the gear menu to use the three gears.',
+    openTuneForOutput: 'Fine-tune max output to enable the three gears',
     reasoning: 'Reasoning', default: 'Default', noReasoning: 'Not supported',
     decrease: 'Decrease by one step', increase: 'Increase by one step',
     favorites: 'Favorites', favorite: 'Add to favorites', unfavorite: 'Remove from favorites',
@@ -65,6 +76,17 @@ const messages = {
     afterResume: '自动压缩恢复后',
     activeEstimate: '当前配置在约 {amount} 总输入时触发压缩',
     autoOff: '已关闭自动压缩', originalValue: '原始值：{value}', restoreField: '恢复原始值：{field}', exact: '自定义值', unavailable: '不可用',
+    unavailableCompactionUnsupported: '压缩预算无法识别',
+    unavailableCompactionUnsupportedHint: '原生压缩策略形态不受当前插件支持，依赖预算的调整已暂停；请检查压缩设置或更新插件后重载。',
+    unavailableSessionReservation: '本会话预留占满了窗口',
+    unavailableSessionReservationHint: '这是本会话的固定输出预留，调低配置中的最大输出不能解除它。',
+    unavailableOutputFillsWindow: '最大输出占满了窗口',
+    unavailableOutputFillsWindowHint: '先调低最大输出，三挡即可恢复可用。',
+    unavailableOutputFillsWindowReadonlyHint: '最大输出在此配置中不可调，请检查模型设置。',
+    unavailableNoFeasibleBudget: '当前没有可用挡位',
+    unavailableNoFeasibleBudgetHint: '当前窗口、输出与原生压缩预算中没有合法选择，请检查最大输出、窗口上限或压缩设置。',
+    outputRecoveryHint: '保存较低的最大输出后，返回一级菜单即可使用三挡。',
+    openTuneForOutput: '微调最大输出以启用三挡',
     reasoning: '推理等级', default: '默认', noReasoning: '不支持',
     decrease: '减少一档', increase: '增加一档',
     favorites: '收藏', favorite: '收藏', unfavorite: '取消收藏',
@@ -208,8 +230,12 @@ const css = `
     border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px; background: var(--dsw-alias-bg-module-platform); }
   .lcsl-panel .lcsl-gear-more[data-custom] { color: var(--dsw-alias-state-business-primary);
     border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-border-l1)); }
-  .lcsl-gear-empty { align-items: center; justify-content: space-between; }
-  .lcsl-gear-empty > .lcsl-subtle { padding-inline-start: 4px; }
+  .lcsl-gear-empty { align-items: stretch; justify-content: space-between; }
+  .lcsl-gear-empty > .lcsl-subtle { align-self: center; padding-inline-start: 4px; }
+  .lcsl-gears-unavailable { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center;
+    gap: 2px; padding: 6px 10px; border-radius: 7px; background: var(--dsw-alias-bg-module-platform); text-align: start; }
+  .lcsl-unavailable-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; line-height: 1.35; }
+  .lcsl-unavailable-hint { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
   .lcsl-tune .lcsl-pane-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px 4px;
     border-block-end: 1px solid var(--dsw-alias-border-l1); }
   .lcsl-panel .lcsl-tune-back { display: inline-flex; align-items: center; gap: 3px; min-height: 30px;
@@ -217,6 +243,7 @@ const css = `
   .lcsl-tune-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 650; }
   .lcsl-tune-fields > .lcsl-section:first-child { border-block-start: 0; }
   .lcsl-tune-caption { margin: 0 8px 3px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+  .lcsl-tune-note { margin: 2px 8px 5px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
   .lcsl-output-rule { padding: 8px 8px 9px; border-block-end: 1px solid var(--dsw-alias-border-l1); }
   .lcsl-output-rule-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
   .lcsl-output-rule-title { font-weight: 650; }
@@ -445,7 +472,7 @@ function BudgetHelp({ id, label, text, note, help, setHelp, restore }) {
 }
 
 function BudgetField({ id, label, helpLabel, note, current, shown, stops, sliderMin, sliderMax, step, stepLabels, savingLabel, disabled, busy, saving,
-  unavailable, display, describe, renderRestore, onPreview, onCommit, caption }) {
+  unavailable, display, describe, renderRestore, onPreview, onCommit, caption, detail }) {
   const head = useRef(null);
   const refocus = useRef(false);
   const helpId = helpLabel?.props?.id;
@@ -466,6 +493,7 @@ function BudgetField({ id, label, helpLabel, note, current, shown, stops, slider
           shown === null ? unavailable : display(shown)),
         saving && h('span', { className: 'lcsl-save-spinner', role: 'status', 'aria-label': savingLabel }))),
     caption && h('p', { className: 'lcsl-tune-caption' }, caption),
+    detail && h('p', { className: 'lcsl-tune-note' }, detail),
     sliderMin !== null && hasRange && h(NumericRangeControl, {
       id, minimum: sliderMin, maximum: sliderMax, value: current, proposed: shown, step, describe, stepLabels, disabled, busy,
       labelledBy: helpId, describedBy: helpId ? `${helpId}-help` : undefined,
@@ -487,6 +515,17 @@ function BudgetField({ id, label, helpLabel, note, current, shown, stops, slider
 }
 
 const gearMessages = { light: 'gearLight', balanced: 'gearBalanced', max: 'gearMax' };
+const unavailableMessages = Object.freeze({
+  compactionUnsupported: ['unavailableCompactionUnsupported', 'unavailableCompactionUnsupportedHint'],
+  sessionReservationFillsWindow: ['unavailableSessionReservation', 'unavailableSessionReservationHint'],
+  outputFillsWindow: ['unavailableOutputFillsWindow', 'unavailableOutputFillsWindowHint'],
+  outputFillsWindowReadonly: ['unavailableOutputFillsWindow', 'unavailableOutputFillsWindowReadonlyHint'],
+  noFeasibleBudget: ['unavailableNoFeasibleBudget', 'unavailableNoFeasibleBudgetHint'],
+});
+const unavailableCopy = (t, reason) => {
+  const [title, hint] = unavailableMessages[reason] ?? unavailableMessages.noFeasibleBudget;
+  return { title: t(title), hint: t(hint) };
+};
 
 function OutputPairingControl({ id, t, mode, disabled, saving, onToggle }) {
   const proportional = mode === 'proportional';
@@ -512,15 +551,19 @@ function OutputPairingControl({ id, t, mode, disabled, saving, onToggle }) {
 }
 
 function ContextGearOverview({ id, t, state, shown, status, saving, savingLabel, locked, busy, displayTokens, describe,
-  actions, onCommit, onOpenTune, moreRef }) {
+  actions, reason, onCommit, onOpenTune, moreRef }) {
   const derived = deriveContextGears(state ? { ...state, current: shown } : undefined);
   const ready = derived.status === 'ready' && derived.gears.length > 0;
   const gears = derived.gears.map(gear => ({ ...gear, action: actions?.[gear.key] }));
   const disabled = locked || !state?.canEdit;
   const statusText = t(status === 'loading' ? 'loading' : 'unavailable');
   const labelId = `${id}-context-label`;
+  const explained = !ready && status === 'ready';
+  const copy = explained ? unavailableCopy(t, reason) : null;
+  const explanationId = copy ? `${id}-gears-unavailable` : undefined;
+  const guideOutput = reason === 'outputFillsWindow';
   return h('section', { className: 'lcsl-section lcsl-gears-section', 'data-saving': saving || undefined,
-    'aria-labelledby': labelId },
+    'aria-labelledby': labelId, 'aria-describedby': explanationId },
   h('div', { className: 'lcsl-head lcsl-budget-head lcsl-gears-head' },
     h('span', { id: labelId }, t('context')),
     saving && h('span', { className: 'lcsl-budget-saving', role: 'status' }, savingLabel),
@@ -529,7 +572,7 @@ function ContextGearOverview({ id, t, state, shown, status, saving, savingLabel,
       h('span', { className: 'lcsl-value', title: shown === null ? undefined : describe(shown) },
         shown === null ? statusText : displayTokens(shown)),
       saving && h('span', { className: 'lcsl-save-spinner', role: 'status', 'aria-label': savingLabel }))),
-  h('div', { className: 'lcsl-gear-row' },
+  h('div', { className: `lcsl-gear-row${explained ? ' lcsl-gear-empty' : ''}`, 'data-reason': explained ? reason : undefined },
     ready
       ? h('div', { className: 'lcsl-gears', role: 'group', 'aria-labelledby': labelId },
         gears.map(gear => h('button', {
@@ -538,9 +581,15 @@ function ContextGearOverview({ id, t, state, shown, status, saving, savingLabel,
           onClick: () => { if (!disabled && !busy && shouldCommitGear(derived.selectedKey, gear)) onCommit(gear.value); },
         }, h('span', { className: 'lcsl-gear-name' }, t(gearMessages[gear.key])),
         h('span', { className: 'lcsl-gear-value' }, displayTokens(gear.value)))))
-      : h('span', { className: 'lcsl-subtle' }, statusText),
+      : copy
+        ? h('div', { id: explanationId, className: 'lcsl-gears-unavailable' },
+          h('span', { className: 'lcsl-unavailable-title' }, copy.title),
+          h('span', { className: 'lcsl-unavailable-hint' }, copy.hint))
+        : h('span', { className: 'lcsl-subtle' }, statusText),
     h('button', {
-      ref: moreRef, type: 'button', className: 'lcsl-gear-more', title: t('tuneTrigger'), 'aria-label': t('tuneTrigger'),
+      ref: moreRef, type: 'button', className: 'lcsl-gear-more',
+      title: guideOutput ? t('openTuneForOutput') : t('tuneTrigger'),
+      'aria-label': guideOutput ? t('openTuneForOutput') : t('tuneTrigger'),
       'data-custom': derived.custom ? '' : undefined, onClick: onOpenTune,
     }, icon(right, 16))));
 }
@@ -559,12 +608,14 @@ function BudgetControls({ id, t, data, status, pending, locked, busy, help, setH
   const tokens = count => t('tokens', { count: number.format(count) });
   const displayTokens = formatTokenCount;
   const unavailable = t(status === 'loading' ? 'loading' : 'unavailable');
+  const reason = status === 'ready' && data?.unavailableReason ? data.unavailableReason : null;
+  const reasonCopy = reason ? unavailableCopy(t, reason) : null;
   const hint = (id, label, text, note) => h(BudgetHelp, { id, label: t(label), text, note, help, setHelp });
-  const field = (name, state, shown, display, describe, helpLabel, note, caption) => h(BudgetField, {
+  const field = (name, state, shown, display, describe, helpLabel, note, caption, detail) => h(BudgetField, {
     id: `${id}-${name}`, label: t(name), helpLabel, note, current: state?.current ?? null, shown,
     stops: state?.stops ?? [], sliderMin: state?.sliderMin ?? null, sliderMax: state?.sliderMax ?? null, step: 1000,
     stepLabels: { decrease: t('decrease'), increase: t('increase') }, savingLabel: t('working'), disabled: locked || !state?.canEdit,
-    caption,
+    caption, detail,
     saving: status === 'saving' && pending?.[name] !== undefined, busy, unavailable, display, describe: value => state?.sliderMin === null && state?.stops.length && !state.stops.includes(value)
       ? `${describe(value)}. ${t('exact')}` : describe(value),
     renderRestore: state?.canRestore ? commit => h(BudgetHelp, {
@@ -594,7 +645,7 @@ function BudgetControls({ id, t, data, status, pending, locked, busy, help, setH
       }))
       : h('span', { className: 'lcsl-help-line' }, policy?.auto === false ? t('autoOff') : unavailable),
     label === 'activeSession' && threshold !== null && h('span', { className: 'lcsl-help-line lcsl-help-title' },
-      t('activeEstimate', { amount: threshold >= 1000 ? `${Math.round(threshold / 1000)}K` : number.format(threshold) })));
+      t('activeEstimate', { amount: formatTokenCount(threshold) })));
   const contextHelp = h('span', null,
     h('strong', { className: 'lcsl-help-line lcsl-help-title' }, t('estimate')),
     h('span', { className: 'lcsl-help-line' }, t('contextHelp')),
@@ -607,7 +658,8 @@ function BudgetControls({ id, t, data, status, pending, locked, busy, help, setH
       ...context, availableKeys: (data?.gears ?? []).filter(gear => gear.reachable).map(gear => gear.key),
     } : undefined, actions: Object.fromEntries((data?.gears ?? []).map(gear => [gear.key, gear.action])),
     shown: window, status, saving: status === 'saving' && pending?.context !== undefined,
-    savingLabel: t('working'), locked, busy: busy || status === 'saving', displayTokens, describe: tokens, moreRef, onOpenTune,
+    savingLabel: t('working'), locked, busy: busy || status === 'saving', displayTokens, describe: tokens, reason: data?.unavailableReason,
+    moreRef, onOpenTune,
     onCommit: value => { setPreview(null); onSelectGear(value); },
   });
 
@@ -616,8 +668,10 @@ function BudgetControls({ id, t, data, status, pending, locked, busy, help, setH
       id: `${id}-output-pairing`, t, mode: data.outputPairing, disabled: locked || busy || status === 'saving', saving: savingMode,
       onToggle: onSetGearMode,
     }),
-    field('context', context, window, displayTokens, tokens, hint(`${id}-context-label`, 'context', contextHelp), undefined, t('tuneCaption')),
-    field('output', output, maxTokens, displayTokens, tokens),
+    field('context', context, window, displayTokens, tokens, hint(`${id}-context-label`, 'context', contextHelp), undefined,
+      reasonCopy ? undefined : t('tuneCaption'), reasonCopy?.hint),
+    field('output', output, maxTokens, displayTokens, tokens, undefined, undefined,
+      reason === 'outputFillsWindow' ? t('outputRecoveryHint') : undefined),
     );
 }
 

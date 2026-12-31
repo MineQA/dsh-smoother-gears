@@ -333,7 +333,7 @@ test('a running step keeps its frozen output reservation when the window is lowe
   const host = await openHost(native, tables, {}, {}, activity);
   const refused = await host.gear(250000);
   assert.equal(refused.status, 409);
-  assert.match(refused.body.error, /still reserves 384K output tokens.*Finish or stop/);
+  assert.match(refused.body.error, /still reserves 384,000 output tokens.*Finish or stop/);
   assert.equal(native.writes.length, 0);
   assert.deepEqual(values(tables), { context: undefined, output: undefined, memory: undefined });
 
@@ -689,6 +689,7 @@ test('an unrecognised native compaction shape fails closed without touching budg
   const initial = await host.read();
   assert.equal(initial.status, 200);
   assert.deepEqual(initial.body.compaction, { active: { auto: true, invalid: true }, next: null });
+  assert.equal(initial.body.unavailableReason, 'compactionUnsupported');
   assert.equal(initial.body.gears, undefined, 'no gear is offered when the native policy cannot be evaluated safely');
   assert.equal(initial.body.context.canEdit, false);
   assert.equal(initial.body.output.canEdit, false);
@@ -701,4 +702,55 @@ test('an unrecognised native compaction shape fails closed without touching budg
   assert.equal(tables.get(PREFS)?.get('effort')?.size ?? 0, 0);
   assert.equal(tables.get(PAIRING)?.get('preference')?.size ?? 0, 0);
   assert.equal(tables.get(GEAR)?.get('output')?.size ?? 0, 0);
+});
+
+test('a full-window max output explains the unavailable gears and lowering output restores them without touching the window', async () => {
+  const native = nativeFixture({
+    providers: { [PROVIDER]: { api: 'openai-responses', models: [{ id: MODEL, contextWindow: 1_048_576, maxTokens: 1_048_576 }] } },
+  }, 1_048_576);
+  const tables = new Map();
+  const host = await openHost(native, tables);
+  const row = () => native.profile.providers[PROVIDER].models[0];
+  const initial = await host.read();
+  assert.equal(initial.status, 200);
+  assert.equal(initial.body.context.current, 1_048_576);
+  assert.equal(initial.body.context.canEdit, false);
+  assert.equal(initial.body.output.current, 1_048_576);
+  assert.equal(initial.body.output.canEdit, true);
+  assert.equal(initial.body.unavailableReason, 'outputFillsWindow');
+  assert.equal(initial.body.gears, undefined);
+  assert.equal(native.writes.length, 0);
+  assert.equal((await host.gear(262000)).status, 409);
+  assert.equal(native.writes.length, 0);
+
+  const lowered = await host.send({ action: 'output', maxTokens: 256000 });
+  assert.equal(lowered.status, 200);
+  assert.equal(lowered.body.output.current, 256000);
+  assert.equal(lowered.body.context.current, 1_048_576, 'changing output never changes the context window');
+  assert.equal(lowered.body.context.canEdit, true);
+  assert.equal(lowered.body.unavailableReason, null);
+  assert.deepEqual(lowered.body.gears.map(({ key, value, reachable }) => ({ key, value, reachable })), [
+    { key: 'light', value: 262000, reachable: true },
+    { key: 'balanced', value: 524000, reachable: true },
+    { key: 'max', value: 1_048_000, reachable: true },
+  ]);
+  assert.equal(native.writes.length, 1);
+  assert.deepEqual(row(), { id: MODEL, contextWindow: 1_048_576, maxTokens: 256000 });
+  assert.equal(values(tables).memory, undefined);
+  assert.equal(values(tables).context, undefined);
+});
+
+test('a session-level reservation that fills the window is not mistaken for the adjustable configured output case', async () => {
+  const native = nativeFixture();
+  const tables = new Map();
+  const host = await openHost(native, tables, {}, { maxTokens: 1_000_000 });
+  const initial = await host.read();
+  assert.equal(initial.status, 200);
+  assert.equal(initial.body.context.canEdit, false);
+  assert.equal(initial.body.output.canEdit, false);
+  assert.equal(initial.body.unavailableReason, 'sessionReservationFillsWindow');
+  assert.equal(initial.body.gears, undefined);
+  assert.equal(native.writes.length, 0);
+  assert.equal((await host.send({ action: 'output', maxTokens: 256000 })).status, 409);
+  assert.equal(native.writes.length, 0);
 });

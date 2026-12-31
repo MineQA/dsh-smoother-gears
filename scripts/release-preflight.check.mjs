@@ -30,7 +30,7 @@ assert.match(validateNpmCliVersion('10.9.4')[0], /too old/);
 // Build a valid dry-run inventory from the real contract, then remove/contaminate it.
 const valid = [...REQUIRED_FILES];
 const add = (p) => { if (!valid.includes(p)) valid.push(p); };
-for (let i = 0; i < 11; i++) add(`docs/assets/evidence-${i}.png`);
+for (let i = 0; i < 15; i++) add(`docs/assets/evidence-${i}.png`);
 for (let i = 0; i < 31; i++) add(`modules/example/source-${i}.js`);
 assert.equal(valid.length, EXPECTED_FILE_COUNT);
 assert.deepEqual(validateArchiveFiles(valid), []);

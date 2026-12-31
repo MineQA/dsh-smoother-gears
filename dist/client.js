@@ -418,12 +418,28 @@ function deriveContextGears(state) {
 function shouldCommitGear(selectedKey, gear) {
   return Boolean(gear?.key) && (selectedKey !== gear.key || gear.action !== "keep");
 }
+var UNAVAILABLE_REASONS = Object.freeze([
+  "compactionUnsupported",
+  "sessionReservationFillsWindow",
+  "outputFillsWindow",
+  "outputFillsWindowReadonly",
+  "noFeasibleBudget"
+]);
 
 // modules/composer-sliders/token-format.js
 var grouped = new Intl.NumberFormat();
 function formatTokenCount(count) {
   if (!Number.isSafeInteger(count) || count < 0) return "\u2014";
-  return count % 1e6 === 0 ? `${count / 1e6}M` : count % 1e3 === 0 ? `${count / 1e3}K` : grouped.format(count);
+  if (count === 0) return "0K";
+  if (count < 1e3) return "<1K";
+  if (count >= 1e6) {
+    const tenths = Math.round(count / 1e5);
+    const whole = Math.floor(tenths / 10);
+    const fraction = tenths % 10;
+    return fraction === 0 ? `${whole}M` : `${whole}.${fraction}M`;
+  }
+  const thousands = Math.round(count / 1e3);
+  return thousands >= 1e3 ? "1M" : `${thousands}K`;
 }
 
 // modules/composer-sliders/client.js
@@ -477,6 +493,17 @@ var messages = {
     restoreField: "Restore original: {field}",
     exact: "Custom value",
     unavailable: "Unavailable",
+    unavailableCompactionUnsupported: "Compaction budget unrecognised",
+    unavailableCompactionUnsupportedHint: "The native compaction policy is not supported here, so budget-dependent adjustments are paused. Check compaction settings or update the plugin, then reload.",
+    unavailableSessionReservation: "This session reservation fills the window",
+    unavailableSessionReservationHint: "It is fixed for this session; lowering the configured max output cannot remove it.",
+    unavailableOutputFillsWindow: "Max output fills the window",
+    unavailableOutputFillsWindowHint: "Lower max output first; the three gears will become available again.",
+    unavailableOutputFillsWindowReadonlyHint: "Max output cannot be changed in this configuration. Check the model settings.",
+    unavailableNoFeasibleBudget: "No gear is available",
+    unavailableNoFeasibleBudgetHint: "No legal choice fits the current window, output and native compaction budget. Check max output, window limits or compaction settings.",
+    outputRecoveryHint: "Save a lower max output, then return to the gear menu to use the three gears.",
+    openTuneForOutput: "Fine-tune max output to enable the three gears",
     reasoning: "Reasoning",
     default: "Default",
     noReasoning: "Not supported",
@@ -542,6 +569,17 @@ var messages = {
     restoreField: "\u6062\u590D\u539F\u59CB\u503C\uFF1A{field}",
     exact: "\u81EA\u5B9A\u4E49\u503C",
     unavailable: "\u4E0D\u53EF\u7528",
+    unavailableCompactionUnsupported: "\u538B\u7F29\u9884\u7B97\u65E0\u6CD5\u8BC6\u522B",
+    unavailableCompactionUnsupportedHint: "\u539F\u751F\u538B\u7F29\u7B56\u7565\u5F62\u6001\u4E0D\u53D7\u5F53\u524D\u63D2\u4EF6\u652F\u6301\uFF0C\u4F9D\u8D56\u9884\u7B97\u7684\u8C03\u6574\u5DF2\u6682\u505C\uFF1B\u8BF7\u68C0\u67E5\u538B\u7F29\u8BBE\u7F6E\u6216\u66F4\u65B0\u63D2\u4EF6\u540E\u91CD\u8F7D\u3002",
+    unavailableSessionReservation: "\u672C\u4F1A\u8BDD\u9884\u7559\u5360\u6EE1\u4E86\u7A97\u53E3",
+    unavailableSessionReservationHint: "\u8FD9\u662F\u672C\u4F1A\u8BDD\u7684\u56FA\u5B9A\u8F93\u51FA\u9884\u7559\uFF0C\u8C03\u4F4E\u914D\u7F6E\u4E2D\u7684\u6700\u5927\u8F93\u51FA\u4E0D\u80FD\u89E3\u9664\u5B83\u3002",
+    unavailableOutputFillsWindow: "\u6700\u5927\u8F93\u51FA\u5360\u6EE1\u4E86\u7A97\u53E3",
+    unavailableOutputFillsWindowHint: "\u5148\u8C03\u4F4E\u6700\u5927\u8F93\u51FA\uFF0C\u4E09\u6321\u5373\u53EF\u6062\u590D\u53EF\u7528\u3002",
+    unavailableOutputFillsWindowReadonlyHint: "\u6700\u5927\u8F93\u51FA\u5728\u6B64\u914D\u7F6E\u4E2D\u4E0D\u53EF\u8C03\uFF0C\u8BF7\u68C0\u67E5\u6A21\u578B\u8BBE\u7F6E\u3002",
+    unavailableNoFeasibleBudget: "\u5F53\u524D\u6CA1\u6709\u53EF\u7528\u6321\u4F4D",
+    unavailableNoFeasibleBudgetHint: "\u5F53\u524D\u7A97\u53E3\u3001\u8F93\u51FA\u4E0E\u539F\u751F\u538B\u7F29\u9884\u7B97\u4E2D\u6CA1\u6709\u5408\u6CD5\u9009\u62E9\uFF0C\u8BF7\u68C0\u67E5\u6700\u5927\u8F93\u51FA\u3001\u7A97\u53E3\u4E0A\u9650\u6216\u538B\u7F29\u8BBE\u7F6E\u3002",
+    outputRecoveryHint: "\u4FDD\u5B58\u8F83\u4F4E\u7684\u6700\u5927\u8F93\u51FA\u540E\uFF0C\u8FD4\u56DE\u4E00\u7EA7\u83DC\u5355\u5373\u53EF\u4F7F\u7528\u4E09\u6321\u3002",
+    openTuneForOutput: "\u5FAE\u8C03\u6700\u5927\u8F93\u51FA\u4EE5\u542F\u7528\u4E09\u6321",
     reasoning: "\u63A8\u7406\u7B49\u7EA7",
     default: "\u9ED8\u8BA4",
     noReasoning: "\u4E0D\u652F\u6301",
@@ -694,8 +732,12 @@ var css = `
     border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px; background: var(--dsw-alias-bg-module-platform); }
   .lcsl-panel .lcsl-gear-more[data-custom] { color: var(--dsw-alias-state-business-primary);
     border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 55%, var(--dsw-alias-border-l1)); }
-  .lcsl-gear-empty { align-items: center; justify-content: space-between; }
-  .lcsl-gear-empty > .lcsl-subtle { padding-inline-start: 4px; }
+  .lcsl-gear-empty { align-items: stretch; justify-content: space-between; }
+  .lcsl-gear-empty > .lcsl-subtle { align-self: center; padding-inline-start: 4px; }
+  .lcsl-gears-unavailable { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center;
+    gap: 2px; padding: 6px 10px; border-radius: 7px; background: var(--dsw-alias-bg-module-platform); text-align: start; }
+  .lcsl-unavailable-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; line-height: 1.35; }
+  .lcsl-unavailable-hint { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
   .lcsl-tune .lcsl-pane-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px 4px;
     border-block-end: 1px solid var(--dsw-alias-border-l1); }
   .lcsl-panel .lcsl-tune-back { display: inline-flex; align-items: center; gap: 3px; min-height: 30px;
@@ -703,6 +745,7 @@ var css = `
   .lcsl-tune-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 650; }
   .lcsl-tune-fields > .lcsl-section:first-child { border-block-start: 0; }
   .lcsl-tune-caption { margin: 0 8px 3px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+  .lcsl-tune-note { margin: 2px 8px 5px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
   .lcsl-output-rule { padding: 8px 8px 9px; border-block-end: 1px solid var(--dsw-alias-border-l1); }
   .lcsl-output-rule-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
   .lcsl-output-rule-title { font-weight: 650; }
@@ -1078,7 +1121,8 @@ function BudgetField({
   renderRestore,
   onPreview,
   onCommit,
-  caption
+  caption,
+  detail
 }) {
   const head = (0, import_react3.useRef)(null);
   const refocus = (0, import_react3.useRef)(false);
@@ -1114,6 +1158,7 @@ function BudgetField({
       )
     ),
     caption && (0, import_react3.createElement)("p", { className: "lcsl-tune-caption" }, caption),
+    detail && (0, import_react3.createElement)("p", { className: "lcsl-tune-note" }, detail),
     sliderMin !== null && hasRange && (0, import_react3.createElement)(NumericRangeControl, {
       id,
       minimum: sliderMin,
@@ -1156,6 +1201,17 @@ function BudgetField({
   );
 }
 var gearMessages = { light: "gearLight", balanced: "gearBalanced", max: "gearMax" };
+var unavailableMessages = Object.freeze({
+  compactionUnsupported: ["unavailableCompactionUnsupported", "unavailableCompactionUnsupportedHint"],
+  sessionReservationFillsWindow: ["unavailableSessionReservation", "unavailableSessionReservationHint"],
+  outputFillsWindow: ["unavailableOutputFillsWindow", "unavailableOutputFillsWindowHint"],
+  outputFillsWindowReadonly: ["unavailableOutputFillsWindow", "unavailableOutputFillsWindowReadonlyHint"],
+  noFeasibleBudget: ["unavailableNoFeasibleBudget", "unavailableNoFeasibleBudgetHint"]
+});
+var unavailableCopy = (t, reason) => {
+  const [title, hint] = unavailableMessages[reason] ?? unavailableMessages.noFeasibleBudget;
+  return { title: t(title), hint: t(hint) };
+};
 function OutputPairingControl({ id, t, mode, disabled, saving, onToggle }) {
   const proportional = mode === "proportional";
   const titleId = `${id}-title`;
@@ -1215,6 +1271,7 @@ function ContextGearOverview({
   displayTokens,
   describe,
   actions,
+  reason,
   onCommit,
   onOpenTune,
   moreRef
@@ -1225,12 +1282,17 @@ function ContextGearOverview({
   const disabled = locked || !state?.canEdit;
   const statusText = t(status === "loading" ? "loading" : "unavailable");
   const labelId = `${id}-context-label`;
+  const explained = !ready && status === "ready";
+  const copy = explained ? unavailableCopy(t, reason) : null;
+  const explanationId = copy ? `${id}-gears-unavailable` : void 0;
+  const guideOutput = reason === "outputFillsWindow";
   return (0, import_react3.createElement)(
     "section",
     {
       className: "lcsl-section lcsl-gears-section",
       "data-saving": saving || void 0,
-      "aria-labelledby": labelId
+      "aria-labelledby": labelId,
+      "aria-describedby": explanationId
     },
     (0, import_react3.createElement)(
       "div",
@@ -1251,7 +1313,7 @@ function ContextGearOverview({
     ),
     (0, import_react3.createElement)(
       "div",
-      { className: "lcsl-gear-row" },
+      { className: `lcsl-gear-row${explained ? " lcsl-gear-empty" : ""}`, "data-reason": explained ? reason : void 0 },
       ready ? (0, import_react3.createElement)(
         "div",
         { className: "lcsl-gears", role: "group", "aria-labelledby": labelId },
@@ -1271,13 +1333,18 @@ function ContextGearOverview({
           (0, import_react3.createElement)("span", { className: "lcsl-gear-name" }, t(gearMessages[gear.key])),
           (0, import_react3.createElement)("span", { className: "lcsl-gear-value" }, displayTokens(gear.value))
         ))
+      ) : copy ? (0, import_react3.createElement)(
+        "div",
+        { id: explanationId, className: "lcsl-gears-unavailable" },
+        (0, import_react3.createElement)("span", { className: "lcsl-unavailable-title" }, copy.title),
+        (0, import_react3.createElement)("span", { className: "lcsl-unavailable-hint" }, copy.hint)
       ) : (0, import_react3.createElement)("span", { className: "lcsl-subtle" }, statusText),
       (0, import_react3.createElement)("button", {
         ref: moreRef,
         type: "button",
         className: "lcsl-gear-more",
-        title: t("tuneTrigger"),
-        "aria-label": t("tuneTrigger"),
+        title: guideOutput ? t("openTuneForOutput") : t("tuneTrigger"),
+        "aria-label": guideOutput ? t("openTuneForOutput") : t("tuneTrigger"),
         "data-custom": derived.custom ? "" : void 0,
         onClick: onOpenTune
       }, icon(right, 16))
@@ -1313,8 +1380,10 @@ function BudgetControls({
   const tokens = (count) => t("tokens", { count: number.format(count) });
   const displayTokens = formatTokenCount;
   const unavailable2 = t(status === "loading" ? "loading" : "unavailable");
+  const reason = status === "ready" && data?.unavailableReason ? data.unavailableReason : null;
+  const reasonCopy = reason ? unavailableCopy(t, reason) : null;
   const hint = (id2, label, text, note) => (0, import_react3.createElement)(BudgetHelp, { id: id2, label: t(label), text, note, help, setHelp });
-  const field = (name, state, shown, display, describe, helpLabel, note, caption) => (0, import_react3.createElement)(BudgetField, {
+  const field = (name, state, shown, display, describe, helpLabel, note, caption, detail) => (0, import_react3.createElement)(BudgetField, {
     id: `${id}-${name}`,
     label: t(name),
     helpLabel,
@@ -1329,6 +1398,7 @@ function BudgetControls({
     savingLabel: t("working"),
     disabled: locked || !state?.canEdit,
     caption,
+    detail,
     saving: status === "saving" && pending?.[name] !== void 0,
     busy,
     unavailable: unavailable2,
@@ -1369,7 +1439,7 @@ function BudgetControls({
     label === "activeSession" && threshold !== null && (0, import_react3.createElement)(
       "span",
       { className: "lcsl-help-line lcsl-help-title" },
-      t("activeEstimate", { amount: threshold >= 1e3 ? `${Math.round(threshold / 1e3)}K` : number.format(threshold) })
+      t("activeEstimate", { amount: formatTokenCount(threshold) })
     )
   );
   const contextHelp = (0, import_react3.createElement)(
@@ -1397,6 +1467,7 @@ function BudgetControls({
     busy: busy || status === "saving",
     displayTokens,
     describe: tokens,
+    reason: data?.unavailableReason,
     moreRef,
     onOpenTune,
     onCommit: (value) => {
@@ -1415,8 +1486,27 @@ function BudgetControls({
       saving: savingMode,
       onToggle: onSetGearMode
     }),
-    field("context", context, window2, displayTokens, tokens, hint(`${id}-context-label`, "context", contextHelp), void 0, t("tuneCaption")),
-    field("output", output, maxTokens, displayTokens, tokens)
+    field(
+      "context",
+      context,
+      window2,
+      displayTokens,
+      tokens,
+      hint(`${id}-context-label`, "context", contextHelp),
+      void 0,
+      reasonCopy ? void 0 : t("tuneCaption"),
+      reasonCopy?.hint
+    ),
+    field(
+      "output",
+      output,
+      maxTokens,
+      displayTokens,
+      tokens,
+      void 0,
+      void 0,
+      reason === "outputFillsWindow" ? t("outputRecoveryHint") : void 0
+    )
   );
 }
 function ReasoningControl({ id, t, reasoning, effective, locked, busy, saving, onCommit }) {

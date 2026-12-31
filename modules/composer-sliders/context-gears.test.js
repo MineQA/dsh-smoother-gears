@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   deriveContextGears, idealContextGears, maxFeasibleOutput, pairedGearOutput, shouldCommitGear,
+  UNAVAILABLE_REASONS, contextUnavailableReason,
 } from './context-gears.js';
 import { fitsBudget } from './compaction-threshold.js';
 
@@ -94,6 +95,61 @@ test('the feasible output boundary follows native 0.4 summary feasibility instea
   assert.equal(maxFeasibleOutput(250_000, { active: { ...policy, minSummaryTokens: 65_536 }, next: policy }), null);
   // Unknown native shape is fail-closed rather than treated as no compaction.
   assert.equal(maxFeasibleOutput(250_000, { active: { auto: true, invalid: true }, next: policy }), null);
+});
+
+test('unavailable reasons distinguish proven remedies from fixed reservations and generic budget limits', () => {
+  const window = 1_048_576;
+  const base = { context: { current: window, canEdit: true }, output: { current: 128_000, canEdit: true }, gears: [{ reachable: true }] };
+  assert.equal(contextUnavailableReason({ ...base, compaction: { active: policy, next: policy } }), null);
+  assert.equal(contextUnavailableReason({
+    ...base, output: { current: window, canEdit: true }, explicit: window,
+    compaction: { active: policy, next: policy },
+  }), 'sessionReservationFillsWindow', 'a fixed session reservation is never offered a configured-output remedy');
+  assert.equal(contextUnavailableReason({
+    ...base, context: { current: window, canEdit: false }, explicit: window,
+    compaction: { active: policy, next: policy },
+  }), 'sessionReservationFillsWindow');
+  assert.equal(contextUnavailableReason({
+    ...base, context: { current: window, canEdit: false }, output: { current: window, canEdit: true },
+    compaction: { active: policy, next: policy },
+  }), 'outputFillsWindow');
+  assert.equal(contextUnavailableReason({
+    ...base, output: { current: window + 1000, canEdit: true }, compaction: { active: policy, next: policy },
+  }), 'outputFillsWindow');
+  assert.equal(contextUnavailableReason({
+    ...base, output: { current: window, canEdit: false }, compaction: { active: policy, next: policy },
+  }), 'outputFillsWindowReadonly');
+  assert.equal(contextUnavailableReason({
+    ...base, output: { current: window, canEdit: true }, explicit: 900_000, compaction: { active: policy, next: policy },
+  }), null, 'a smaller explicit reservation is effective even when configured output exceeds the window');
+  const off = { ...policy, auto: false };
+  assert.equal(contextUnavailableReason({
+    ...base, context: { current: window, canEdit: false }, output: { current: window, canEdit: true },
+    compaction: { active: off, next: off },
+  }), 'outputFillsWindow', 'explicitly disabled auto-compaction is not a broken policy');
+});
+
+test('invalid compaction takes priority and generic failure never prescribes lowering output', () => {
+  const invalid = { auto: true, invalid: true };
+  const base = { context: { current: 1_048_576, canEdit: false }, output: { current: 1_048_576, canEdit: true } };
+  assert.equal(contextUnavailableReason({
+    ...base, explicit: 1_048_576, compaction: { active: invalid, next: policy }, gears: [],
+  }), 'compactionUnsupported');
+  assert.equal(contextUnavailableReason({
+    ...base, compaction: { active: policy, next: invalid }, gears: [],
+  }), 'compactionUnsupported');
+  assert.equal(contextUnavailableReason({
+    context: { current: 1_000_000, canEdit: false }, output: { current: 384_000, canEdit: true },
+    compaction: { active: policy, next: policy }, gears: [],
+  }), 'noFeasibleBudget');
+  assert.equal(contextUnavailableReason({
+    context: { current: 1_000_000, canEdit: true }, output: { current: 128_000, canEdit: true },
+    compaction: { active: policy, next: policy }, gears: [{ reachable: false }],
+  }), 'noFeasibleBudget');
+  assert.deepEqual(UNAVAILABLE_REASONS, [
+    'compactionUnsupported', 'sessionReservationFillsWindow', 'outputFillsWindow',
+    'outputFillsWindowReadonly', 'noFeasibleBudget',
+  ]);
 });
 
 test('legacy mode keeps the largest usable preset under the original cap', () => {

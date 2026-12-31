@@ -2,9 +2,11 @@ import { z } from 'zod';
 import { createContextWindow, ContextWindowError } from './context-window.js';
 import { readCompaction } from './compaction-policy.js';
 import { fitsBudget } from './compaction-threshold.js';
-import { DEFAULT_OUTPUT_PAIRING, OUTPUT_PAIRING_MODES, idealContextGears, planGearChoice } from './context-gears.js';
+import {
+  DEFAULT_OUTPUT_PAIRING, OUTPUT_PAIRING_MODES, idealContextGears, planGearChoice, contextUnavailableReason,
+} from './context-gears.js';
 import { preferenceKey, registerNewSessionDefaults } from './preferences.js';
-import { formatTokenCount } from './token-format.js';
+import { formatExactTokenCount } from './token-format.js';
 
 export const inject = ['connection', 'agents', 'llm', 'settings', 'configEditor', 'storageDomain'];
 const path = '/api/dsh-smoother-gears';
@@ -119,7 +121,8 @@ export async function apply(ctx) {
       });
       return { ...gear, reachable: plan.reachable, action: plan.action };
     }) : [];
-    return { context, gears: gears.length ? gears : undefined, outputPairing: mode,
+    const unavailableReason = contextUnavailableReason({ context, output, explicit, compaction, gears });
+    return { context, gears: gears.length ? gears : undefined, outputPairing: mode, unavailableReason,
       output: { ...output, effective: explicit ?? configuredOutput, hasSessionOverride: explicit !== undefined },
       compaction };
   };
@@ -160,7 +163,7 @@ export async function apply(ctx) {
     const frozenReservation = currentAgent?.status === 'running'
       ? currentAgent.session?.requestHeader?.()?.config?.maxTokens : undefined;
     if (Number.isSafeInteger(frozenReservation) && frozenReservation > gear.value) {
-      throw new ContextWindowError(`The current response still reserves ${formatTokenCount(frozenReservation)} output tokens. Finish or stop it before lowering the context window to ${formatTokenCount(gear.value)}.`);
+      throw new ContextWindowError(`The current response still reserves ${formatExactTokenCount(frozenReservation)} output tokens. Finish or stop it before lowering the context window to ${formatExactTokenCount(gear.value)}.`);
     }
     const desired = plan.desiredOutput;
     // The largest gear restores the native window through the editor's restore
